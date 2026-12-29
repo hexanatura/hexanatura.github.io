@@ -422,14 +422,16 @@
             const button = node("button", "product");
             button.type = "button";
             button.dataset.addProduct = product.id;
+            const available = stockBalance(product.id) > 0;
             button.append(renderProductImage(product, "product-photo"));
             button.append(
                 node("strong", "", product.name || "Product"),
                 node("span", "muted", product.packSize || "Pack size not set"),
                 node("span", "price", money(product.pricePaise)),
-                node("span", "muted", `Stock here: ${stockBalance(product.id)}`)
+                node("span", "muted", `Stock here: ${stockBalance(product.id)}`),
+                node("span", "product-cta", available ? "+ Add to bill" : "Out of stock")
             );
-            button.disabled = state.busy || Boolean(state.pendingSale) || stockBalance(product.id) < 1;
+            button.disabled = state.busy || Boolean(state.pendingSale) || !available;
             grid.append(button);
         });
     }
@@ -447,7 +449,7 @@
             const lineTotal = product.pricePaise * quantity;
             totalPaise += lineTotal;
             const row = node("div", "cart-line");
-            const detail = node("div");
+            const detail = node("div", "cart-detail");
             detail.append(
                 node("strong", "", product.name || "Product"),
                 node("div", "muted", `${product.packSize || ""} · ${money(product.pricePaise)} each`)
@@ -466,7 +468,7 @@
                 button.disabled = state.busy || Boolean(state.pendingSale) || action === "count";
                 controls.append(button);
             });
-            row.append(detail, controls);
+            row.append(renderProductImage(product, "item-photo"), detail, controls);
             container.append(row);
         });
         byId("billTotal").textContent = money(totalPaise);
@@ -701,14 +703,62 @@
         const receipt = byId("receipt");
         receipt.replaceChildren();
         receipt.hidden = false;
-        receipt.append(node("h2", "", `Bill ${sale.billNumber || sale.saleId}`));
-        receipt.append(node("p", "", state.demoMode
-            ? `Sample preview only · ${dateText(sale.createdAt || sale.createdAtMillis)}`
-            : `${state.access.locationName || "Assigned franchise"} · ${dateText(sale.createdAt || sale.createdAtMillis)}`));
-        (sale.items || []).forEach(item => {
-            receipt.append(node("p", "", `${item.name || "Product"} × ${item.quantity} @ ${money(item.unitPricePaise)} · ${money(item.lineTotalPaise)}`));
+        const header = node("div", "receipt-header");
+        const brand = node("div", "receipt-brand");
+        brand.append(
+            node("span", "receipt-brand-name", "NATURA HONEY"),
+            node("h3", "receipt-title", "Sales bill")
+        );
+        header.append(
+            brand,
+            node("span", "receipt-badge", state.demoMode ? "PREVIEW ONLY" : "COMPLETED")
+        );
+        receipt.append(header);
+
+        const metadata = node("div", "receipt-meta");
+        [
+            ["Bill number", sale.billNumber || sale.saleId || sale.id || "—"],
+            ["Date", dateText(sale.createdAt || sale.createdAtMillis)],
+            ["Shop", sale.locationName || state.access?.locationName || "Assigned shop"],
+            ["Payment", String(sale.paymentMethod || "—").toUpperCase()]
+        ].forEach(([label, value]) => {
+            const field = node("div", "receipt-meta-item");
+            field.append(node("span", "receipt-label", label), node("span", "receipt-value", value));
+            metadata.append(field);
         });
-        receipt.append(node("p", "", `Total: ${money(sale.totalPaise)}`));
+        if (sale.customerName) {
+            const customer = node("div", "receipt-meta-item");
+            customer.append(
+                node("span", "receipt-label", "Customer"),
+                node("span", "receipt-value", sale.customerName)
+            );
+            metadata.append(customer);
+        }
+        receipt.append(metadata);
+
+        const items = node("div", "receipt-items");
+        (sale.items || []).forEach(item => {
+            const detail = node("div");
+            const itemMeta = [
+                item.packSize,
+                `${item.quantity} × ${money(item.unitPricePaise)} each`
+            ].filter(Boolean).join(" · ");
+            detail.append(
+                node("span", "receipt-item-name", item.name || "Product"),
+                node("span", "receipt-item-meta", itemMeta)
+            );
+            const row = node("div", "receipt-item");
+            row.append(detail, node("strong", "receipt-item-total", money(item.lineTotalPaise)));
+            items.append(row);
+        });
+        receipt.append(items);
+        const total = node("div", "receipt-total");
+        total.append(node("span", "", "Total paid"), node("strong", "", money(sale.totalPaise)));
+        receipt.append(total);
+        if (sale.notes) receipt.append(node("p", "receipt-note", sale.notes));
+        receipt.append(node("p", "receipt-note", state.demoMode
+            ? "Sample preview only. No live sale or stock change was made."
+            : "Thank you for your purchase."));
     }
 
     function finishSale() {
@@ -719,6 +769,8 @@
                 return {
                     productId,
                     name: product.name,
+                    packSize: product.packSize || "",
+                    photoUrl: product.photoUrl || "",
                     quantity,
                     unitPricePaise: product.pricePaise,
                     lineTotalPaise: product.pricePaise * quantity
@@ -729,7 +781,10 @@
                 saleId,
                 billNumber: saleId,
                 createdAt: new Date(),
+                locationName: state.access.locationName,
                 paymentMethod: byId("paymentMethod").value,
+                customerName: byId("customerName").value.trim(),
+                notes: byId("saleNotes").value.trim(),
                 items,
                 totalPaise: items.reduce((total, item) => total + item.lineTotalPaise, 0)
             };
