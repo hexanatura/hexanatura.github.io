@@ -9,7 +9,6 @@ service firebase.storage {
 
     function isActiveFranchiseManager() {
       return request.auth != null &&
-        request.auth.token.email_verified == true &&
         firestore.exists(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)) &&
         firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
     }

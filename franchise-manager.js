@@ -18,6 +18,7 @@
         demoMode: false,
         unsubscribe: []
     };
+    let noticeTimer = null;
     const demoProducts = [
         {
             id: "demo-honey-500",
@@ -50,6 +51,21 @@
         return result;
     }
 
+    function icon(pathData) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "1.8");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", pathData);
+        svg.append(path);
+        return svg;
+    }
+
     function money(paise) {
         return currency.format((Number(paise) || 0) / 100);
     }
@@ -69,13 +85,25 @@
 
     function showNotice(message, kind) {
         const notice = byId("notice");
+        window.clearTimeout(noticeTimer);
         notice.textContent = message || "";
         if (message) notice.dataset.kind = kind || "info";
         else notice.removeAttribute("data-kind");
+        if (message && kind === "success") {
+            noticeTimer = window.setTimeout(() => {
+                if (notice.textContent === message) showNotice("");
+            }, 3500);
+        }
+    }
+
+    function hideReceipt() {
+        const receipt = byId("receipt");
+        receipt.hidden = true;
+        receipt.replaceChildren();
     }
 
     function showSection(section) {
-        ["authSection", "verificationSection", "pendingSection", "businessSection"]
+        ["authSection", "pendingSection", "businessSection"]
             .forEach(id => { byId(id).hidden = id !== section; });
     }
 
@@ -228,15 +256,13 @@
         byId("customerName").value = "";
         byId("saleNotes").value = "";
         byId("paymentMethod").value = "cash";
-        byId("receipt").replaceChildren();
-        byId("receipt").hidden = true;
+        hideReceipt();
         document.querySelectorAll(".tabs [data-view]").forEach(button =>
             button.setAttribute("aria-selected", String(button.dataset.view === "billing")));
         document.querySelectorAll(".panel[data-panel]").forEach(panel =>
             panel.classList.toggle("is-active", panel.dataset.panel === "billing"));
         showSection("businessSection");
         renderAll();
-        showNotice("Demo preview is ready. This sample data is not connected to your account.", "info");
     }
 
     function exitDemoPreview() {
@@ -263,6 +289,7 @@
         state.pendingSale = null;
         state.retryAllowed = false;
         state.busy = false;
+        hideReceipt();
         byId("notice").removeAttribute("data-kind");
         byId("signOutButton").hidden = !user;
 
@@ -274,11 +301,6 @@
 
         byId("accountLabel").textContent = user.email || "Signed in";
         byId("authSection").hidden = true;
-        if (!user.emailVerified) {
-            showSection("verificationSection");
-            return;
-        }
-
         try {
             const result = await functions.httpsCallable("getFranchiseManagerAccess")();
             const access = result.data || {};
@@ -492,13 +514,14 @@
         byId("mobileCartItemCount").textContent = itemLabel;
         byId("mobileBillTotal").textContent = money(totalPaise);
         byId("mobileCartBar").hidden = itemCount === 0;
-        byId("finishSale").disabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
+        const saleDisabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
             (Boolean(state.pendingSale) && !state.retryAllowed);
-        byId("finishSale").textContent = state.demoMode ? "Preview demo bill" :
-            state.pendingSale ? "Retry same bill" : "Finish bill";
-        byId("mobileSellButton").disabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
-            (Boolean(state.pendingSale) && !state.retryAllowed);
-        byId("mobileSellButton").textContent = state.pendingSale ? "Retry sell" : "Sell";
+        byId("finishSale").disabled = saleDisabled;
+        byId("mobileSellButton").disabled = saleDisabled;
+        byId("previewBillButton").disabled = !state.cart.size || state.busy || Boolean(state.pendingSale);
+        byId("mobilePreviewBillButton").disabled = !state.cart.size || state.busy || Boolean(state.pendingSale);
+        byId("sellButtonText").textContent = state.pendingSale ? "Retry sell" : "Sell";
+        byId("mobileSellButtonText").textContent = state.pendingSale ? "Retry sell" : "Sell";
         byId("checkSaleStatus").hidden = !state.pendingSale;
         byId("checkSaleStatus").disabled = state.busy || !navigator.onLine;
         ["paymentMethod", "customerName", "saleNotes"].forEach(id => {
@@ -531,11 +554,15 @@
             const actions = node("div", "stock-actions");
             const countButton = node("button", "secondary", countOperation ? "Retry count" : "Count stock");
             countButton.type = "button";
+            countButton.classList.add("icon-button");
+            countButton.prepend(icon("M4 12.5 9 17l11-11"));
             countButton.dataset.stockAction = "count";
             countButton.dataset.productId = product.id;
             countButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
             const receiveButton = node("button", "secondary", receiveOperation ? "Retry receipt" : "Receive stock");
             receiveButton.type = "button";
+            receiveButton.classList.add("icon-button");
+            receiveButton.prepend(icon("M12 5v14M5 12h14"));
             receiveButton.dataset.stockAction = "received";
             receiveButton.dataset.productId = product.id;
             receiveButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
@@ -592,6 +619,7 @@
         }
         state.sales.forEach(sale => {
             const row = node("div", "history-line");
+            row.dataset.paymentMethod = normalizePaymentMethod(sale.paymentMethod);
             const heading = node("div", "history-heading");
             const details = node("div");
             const metadata = node("div", "history-meta muted");
@@ -702,12 +730,14 @@
             showNotice(`Only ${stockBalance(productId)} unit(s) are in stock at this franchise.`, "error");
             return;
         }
+        hideReceipt();
         state.cart.set(productId, quantity);
         renderCart();
     }
 
     function changeCart(productId, action) {
         const quantity = state.cart.get(productId) || 0;
+        hideReceipt();
         if (action === "remove" || (action === "decrease" && quantity <= 1)) {
             state.cart.delete(productId);
         } else if (action === "increase") {
@@ -722,25 +752,26 @@
         renderCart();
     }
 
-    function renderReceipt(sale) {
+    function renderReceipt(sale, previewOnly = false) {
         const receipt = byId("receipt");
         receipt.replaceChildren();
         receipt.hidden = false;
+        receipt.classList.toggle("receipt-preview", previewOnly);
         const header = node("div", "receipt-header");
         const brand = node("div", "receipt-brand");
         brand.append(
             node("span", "receipt-brand-name", "NATURA HONEY"),
-            node("h3", "receipt-title", "Sales bill")
+            node("h3", "receipt-title", previewOnly ? "Bill preview" : "Sales bill")
         );
         header.append(
             brand,
-            node("span", "receipt-badge", state.demoMode ? "PREVIEW ONLY" : "COMPLETED")
+            node("span", "receipt-badge", previewOnly ? "PREVIEW ONLY" : state.demoMode ? "SAMPLE ONLY" : "COMPLETED")
         );
         receipt.append(header);
 
         const metadata = node("div", "receipt-meta");
         [
-            ["Bill number", sale.billNumber || sale.saleId || sale.id || "—"],
+            ["Bill number", sale.billNumber || (previewOnly ? "Preview only" : sale.saleId || sale.id || "—")],
             ["Date", dateText(sale.createdAt || sale.createdAtMillis)],
             ["Shop", sale.locationName || state.access?.locationName || "Assigned shop"],
             ["Payment", String(sale.paymentMethod || "—").toUpperCase()]
@@ -781,26 +812,53 @@
         total.append(node("span", "", "Total paid"), node("strong", "", money(sale.totalPaise)));
         receipt.append(total);
         if (sale.notes) receipt.append(node("p", "receipt-note", sale.notes));
-        receipt.append(node("p", "receipt-note", state.demoMode
-            ? "Sample preview only. No live sale or stock change was made."
-            : "Thank you for your purchase."));
+    }
+
+    function cartItems() {
+        return [...state.cart.entries()].flatMap(([productId, quantity]) => {
+            const product = state.products.find(item => item.id === productId);
+            if (!product) return [];
+            return [{
+                productId,
+                name: product.name,
+                packSize: product.packSize || "",
+                photoUrl: product.photoUrl || "",
+                quantity,
+                unitPricePaise: product.pricePaise,
+                lineTotalPaise: product.pricePaise * quantity
+            }];
+        });
+    }
+
+    function previewBill() {
+        if (!state.cart.size || state.busy || state.pendingSale) return;
+        const items = cartItems();
+        if (items.length !== state.cart.size) {
+            showNotice("A product is no longer available. Remove it from the bill and try again.", "error");
+            return;
+        }
+        renderReceipt({
+            billNumber: "Preview only",
+            createdAt: new Date(),
+            locationName: state.access.locationName,
+            paymentMethod: byId("paymentMethod").value,
+            customerName: byId("customerName").value.trim(),
+            notes: byId("saleNotes").value.trim(),
+            items,
+            totalPaise: items.reduce((total, item) => total + item.lineTotalPaise, 0)
+        }, true);
+        byId("receipt").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function finishSale() {
+        hideReceipt();
         if (state.demoMode) {
             if (!state.cart.size || state.busy) return;
-            const items = [...state.cart.entries()].map(([productId, quantity]) => {
-                const product = state.products.find(item => item.id === productId);
-                return {
-                    productId,
-                    name: product.name,
-                    packSize: product.packSize || "",
-                    photoUrl: product.photoUrl || "",
-                    quantity,
-                    unitPricePaise: product.pricePaise,
-                    lineTotalPaise: product.pricePaise * quantity
-                };
-            });
+            const items = cartItems();
+            if (items.length !== state.cart.size) {
+                showNotice("A product is no longer available. Remove it from the bill and try again.", "error");
+                return;
+            }
             const saleId = `DEMO-${demoSaleNumber++}`;
             const sale = {
                 saleId,
@@ -825,13 +883,7 @@
                     billNumber: sale.billNumber
                 });
             });
-            state.sales.unshift(sale);
-            state.cart.clear();
-            byId("customerName").value = "";
-            byId("saleNotes").value = "";
-            renderAll();
-            renderReceipt(sale);
-            showNotice("Demo bill previewed. No real sale or stock record was created.", "success");
+            completeSale(sale, "Sample sale recorded in this demo only.");
             return;
         }
         if (!navigator.onLine || !state.cart.size || state.busy) {
@@ -840,6 +892,10 @@
         }
         if (state.pendingSale && !state.retryAllowed) return;
         if (!state.pendingSale) {
+            if (cartItems().length !== state.cart.size) {
+                showNotice("A product is no longer available. Remove it from the bill and try again.", "error");
+                return;
+            }
             state.pendingSale = {
                 saleId: db.collection("localSales").doc().id,
                 payload: {
@@ -891,19 +947,26 @@
         });
     }
 
-    function completeSale(sale) {
+    function completeSale(sale, successMessage = "Sale saved. Ready for the next order.") {
         if (!sale?.saleId) {
             showNotice("The bill may have saved, but its receipt is unavailable. Check Sales History.", "error");
             return;
         }
+        const saleEntry = { ...sale, id: sale.saleId };
+        state.sales = [
+            saleEntry,
+            ...state.sales.filter(item => item.id !== sale.saleId && item.saleId !== sale.saleId)
+        ].slice(0, 100);
         state.pendingSale = null;
         state.retryAllowed = false;
         persistPendingSale();
         state.cart.clear();
         byId("customerName").value = "";
         byId("saleNotes").value = "";
-        renderReceipt(sale);
-        showNotice(`Bill ${sale.billNumber || sale.saleId} saved; only this franchise's stock was updated.`, "success");
+        byId("paymentMethod").value = "cash";
+        hideReceipt();
+        renderAll();
+        showNotice(successMessage, "success");
     }
 
     async function checkSaleStatus() {
@@ -1032,27 +1095,6 @@
                 showNotice("Could not send a password reset email. Check the email and try again.", "error");
             }
         });
-        byId("refreshVerification").addEventListener("click", async () => {
-            try {
-                await auth.currentUser.reload();
-                await auth.currentUser.getIdToken(true);
-                await handleAuthState(auth.currentUser);
-            } catch (error) {
-                console.error("Email verification refresh failed.", error);
-                showNotice("Could not refresh verification status. Sign in again after verifying.", "error");
-            }
-        });
-        byId("resendVerification").addEventListener("click", async () => {
-            try {
-                await auth.currentUser.sendEmailVerification({
-                    url: new URL("/franchise-manager.html", window.location.origin).toString()
-                });
-                showNotice("Verification email sent.", "success");
-            } catch (error) {
-                console.error("Verification email could not be sent.", error);
-                showNotice(error.message || "Could not send the verification email.", "error");
-            }
-        });
         byId("signOutButton").addEventListener("click", () => auth.signOut().catch(error => {
             console.error("Franchise manager sign-out failed.", error);
             showNotice("Could not sign out. Please try again.", "error");
@@ -1068,6 +1110,8 @@
             const button = event.target.closest("[data-cart-action]");
             if (button) changeCart(button.dataset.productId, button.dataset.cartAction);
         });
+        byId("previewBillButton").addEventListener("click", previewBill);
+        byId("mobilePreviewBillButton").addEventListener("click", previewBill);
         byId("finishSale").addEventListener("click", finishSale);
         byId("checkSaleStatus").addEventListener("click", checkSaleStatus);
         byId("stockList").addEventListener("click", event => {
@@ -1086,8 +1130,12 @@
         byId("paymentOptions").addEventListener("click", event => {
             const button = event.target.closest("[data-method]");
             if (!button || button.disabled) return;
+            hideReceipt();
             byId("paymentMethod").value = button.dataset.method;
             renderPaymentOptions();
+        });
+        ["customerName", "saleNotes"].forEach(id => {
+            byId(id).addEventListener("input", hideReceipt);
         });
         document.querySelectorAll(".tabs [data-view]").forEach(button => {
             button.addEventListener("click", () => {

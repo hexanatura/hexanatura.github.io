@@ -132,9 +132,9 @@ describe("Firestore security rules", () => {
   });
 
   it("limits franchise managers to their assigned location and shared active catalog", async () => {
-    const managerDb = environment.authenticatedContext("manager-one", { email_verified: true }).firestore();
+    const managerDb = environment.authenticatedContext("manager-one", { email_verified: false }).firestore();
     const otherManagerDb = environment.authenticatedContext("manager-two", { email_verified: true }).firestore();
-    const unverifiedDb = environment.authenticatedContext("manager-one", { email_verified: false }).firestore();
+    const unprovisionedDb = environment.authenticatedContext("alice", { email_verified: false }).firestore();
     const disabledDb = environment.authenticatedContext("disabled-manager", { email_verified: true }).firestore();
 
     await assertSucceeds(managerDb.doc("localLocations/shop-one").get());
@@ -166,7 +166,7 @@ describe("Firestore security rules", () => {
     await assertFails(managerDb.doc("franchiseManagers/manager-one").delete());
     await assertFails(managerDb.doc("admins/admin").get());
     await assertFails(managerDb.doc("orders/private-order").get());
-    await assertFails(unverifiedDb.doc("localLocations/shop-one").get());
+    await assertFails(unprovisionedDb.doc("localLocations/shop-one").get());
     await assertFails(disabledDb.doc("localLocations/shop-one").get());
   });
 
@@ -228,10 +228,8 @@ describe("Storage security rules", () => {
   it("allows only admins to upload local product photos", async () => {
     const adminStorage = environment.authenticatedContext("admin").storage();
     const userStorage = environment.authenticatedContext("alice").storage();
-    const managerStorage = environment.authenticatedContext("manager-one", { email_verified: true }).storage();
-    const unverifiedStorage = environment.authenticatedContext("manager-one", { email_verified: false }).storage();
+    const managerStorage = environment.authenticatedContext("manager-one", { email_verified: false }).storage();
     await assertSucceeds(managerStorage.ref("local-products/active-product/photo.png").getDownloadURL());
-    await assertFails(unverifiedStorage.ref("local-products/active-product/photo.png").getDownloadURL());
     await assertSucceeds(adminStorage.ref("local-products/honey/photo.png").putString(
       "aGVsbG8=",
       "base64",

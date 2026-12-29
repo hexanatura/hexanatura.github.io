@@ -36,7 +36,7 @@ after(async () => {
   await app.delete();
 });
 
-test("callable authorization enforces a verified manager's single assigned location", async () => {
+test("callable authorization enforces dashboard-provisioned managers' assigned location", async () => {
   const activeRef = db.collection("franchiseManagers").doc("authorized-manager");
   const disabledRef = db.collection("franchiseManagers").doc("disabled-manager");
   createdRefs.push(activeRef, disabledRef);
@@ -48,14 +48,12 @@ test("callable authorization enforces a verified manager's single assigned locat
   await requireFranchiseLocationAccess({
     db,
     uid: "authorized-manager",
-    emailVerified: true,
     locationId: "assigned-shop",
     isAdmin: false
   });
   await requireFranchiseLocationAccess({
     db,
     uid: "admin",
-    emailVerified: false,
     locationId: "any-location",
     isAdmin: true
   });
@@ -63,7 +61,6 @@ test("callable authorization enforces a verified manager's single assigned locat
     requireFranchiseLocationAccess({
       db,
       uid: "authorized-manager",
-      emailVerified: true,
       locationId: "another-shop",
       isAdmin: false
     }),
@@ -72,8 +69,7 @@ test("callable authorization enforces a verified manager's single assigned locat
   await assert.rejects(
     requireFranchiseLocationAccess({
       db,
-      uid: "authorized-manager",
-      emailVerified: false,
+      uid: "not-provisioned",
       locationId: "assigned-shop",
       isAdmin: false
     }),
@@ -83,7 +79,6 @@ test("callable authorization enforces a verified manager's single assigned locat
     requireFranchiseLocationAccess({
       db,
       uid: "disabled-manager",
-      emailVerified: true,
       locationId: "assigned-shop",
       isAdmin: false
     }),

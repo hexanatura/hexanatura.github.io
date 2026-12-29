@@ -277,7 +277,6 @@ exports.completeLocalSale = onCall(async (request) => {
   await requireFranchiseLocationAccess({
     db: getFirestore(),
     uid: request.auth?.uid,
-    emailVerified: request.auth?.token.email_verified,
     locationId,
     isAdmin
   });
@@ -295,7 +294,6 @@ exports.recordLocalStockMovement = onCall(async (request) => {
   await requireFranchiseLocationAccess({
     db: getFirestore(),
     uid: request.auth?.uid,
-    emailVerified: request.auth?.token.email_verified,
     locationId,
     isAdmin
   });

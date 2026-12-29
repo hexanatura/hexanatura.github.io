@@ -19,7 +19,6 @@ service cloud.firestore {
 
     function isActiveFranchiseManager() {
       return isAuth() &&
-        request.auth.token.email_verified == true &&
         exists(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
     }
