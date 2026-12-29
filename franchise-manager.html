@@ -14,6 +14,10 @@
         button, input, select, textarea { font: inherit; }
         button { min-height: 42px; border: 0; border-radius: 10px; padding: 9px 14px; background: #17613d; color: white; font-weight: 700; cursor: pointer; }
         button:disabled { opacity: .55; cursor: not-allowed; }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+            outline: 3px solid #86c79d;
+            outline-offset: 2px;
+        }
         input, select, textarea { width: 100%; min-height: 42px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 11px; background: white; color: #172033; }
         label { display: grid; gap: 5px; font-size: .88rem; font-weight: 700; }
         .shell { width: min(1120px, 100%); margin: 0 auto; padding: 22px 18px 34px; }
@@ -29,7 +33,10 @@
         .auth-card { display: grid; gap: 15px; }
         .auth-heading { margin: 0; }
         .auth-form { display: grid; gap: 12px; }
-        .auth-submit { width: 100%; }
+        .auth-submit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+        .auth-submit svg { flex: 0 0 18px; width: 18px; height: 18px; }
+        .demo-preview-button { width: 100%; margin-top: 12px; }
+        .demo-note { margin: 8px 0 0; text-align: center; font-size: .82rem; }
         .brand { display: flex; align-items: center; gap: 10px; }
         .brand-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: #17613d; color: white; }
         .brand-mark svg { width: 25px; height: 25px; }
@@ -45,6 +52,7 @@
         .notice[data-kind] { display: block; }
         .notice[data-kind="error"] { background: #fef2f2; color: #b91c1c; }
         .notice[data-kind="success"] { background: #f0fdf4; color: #166534; }
+        .demo-banner { padding: 12px 14px; margin-bottom: 14px; border: 1px solid #bbf7d0; border-radius: 12px; background: #f0fdf4; color: #166534; font-size: .9rem; line-height: 1.45; }
         .tabs { overflow-x: auto; margin-bottom: 14px; border-bottom: 1px solid #dbe3ec; }
         .tabs button { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; background: transparent; color: #475569; }
         .tabs button[aria-selected="true"] { background: #dcfce7; color: #166534; }
@@ -83,14 +91,19 @@
         .stock-dialog::backdrop { background: rgba(15, 23, 42, .55); }
         .stock-dialog form { display: grid; gap: 12px; }
         @media (max-width: 720px) {
-            .shell { padding: 12px 12px 100px; }
+            .shell { padding: max(14px, env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom)); }
+            h1 { font-size: 1.25rem; }
+            .brand-mark { width: 40px; height: 40px; }
+            .top { align-items: center; margin-bottom: 16px; }
             .layout { grid-template-columns: 1fr; }
-            .auth-layout { grid-template-columns: 1fr; gap: 12px; }
-            .auth-pitch { padding: 12px 15px; }
+            .auth-layout { grid-template-columns: 1fr; gap: 10px; align-content: start; }
+            .auth-card, .card { padding: 15px; border-radius: 14px; }
+            .auth-form { gap: 11px; }
+            .auth-pitch { padding: 13px 15px; border-radius: 14px; }
             .auth-pitch h2 { margin-bottom: 4px; font-size: 1rem; }
-            .auth-pitch p { margin: 0; font-size: .83rem; }
+            .auth-pitch p { margin: 0; font-size: .85rem; line-height: 1.45; }
             .auth-pitch ul, .top .actions a { display: none; }
-            .top { align-items: flex-start; }
+            .auth-form input, .auth-submit, .demo-preview-button { min-height: 48px; }
             .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .product img, .photo-placeholder { height: 90px; }
             .mobile-cart-bar:not([hidden]) { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #dbe3ec; background: rgba(255,255,255,.97); box-shadow: 0 -5px 18px rgba(15,23,42,.08); }
@@ -121,6 +134,7 @@
         </div>
         <div class="actions">
             <button type="button" class="secondary" id="signOutButton" hidden>Sign out</button>
+            <button type="button" class="secondary" id="exitDemoButton" hidden>Exit demo</button>
             <a class="muted" href="/">Natura Honey website</a>
         </div>
     </header>
@@ -152,6 +166,8 @@
                 </button>
                 <button type="button" class="link-button" id="resetPassword">Forgot password?</button>
             </form>
+            <button type="button" class="secondary demo-preview-button" id="demoPreviewButton">Explore sample shop</button>
+            <p class="muted demo-note">Demo uses sample data only. Changes are never saved.</p>
         </div>
         <aside class="auth-pitch">
             <h2>Your shop, in sync.</h2>
@@ -179,6 +195,9 @@
     </section>
 
     <section id="businessSection" hidden>
+        <div class="demo-banner" id="demoBanner" role="status" aria-live="polite" hidden>
+            Sample shop preview. Sales and stock changes stay in this browser session and never reach Natura’s live data.
+        </div>
         <div class="tabs" role="tablist" aria-label="Franchise operations">
             <button type="button" role="tab" data-view="billing" aria-selected="true">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1.2 12H6.2L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></svg>
@@ -275,6 +294,6 @@
     };
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 </script>
-<script src="franchise-manager.js?v=20261229-franchise-v2"></script>
+<script src="franchise-manager.js?v=20261229-franchise-v3"></script>
 </body>
 </html>

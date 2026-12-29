@@ -15,8 +15,15 @@
         stockEdit: null,
         retryAllowed: false,
         busy: false,
+        demoMode: false,
         unsubscribe: []
     };
+    const demoProducts = [
+        { id: "demo-honey-500", name: "Natura AGMARK Honey", packSize: "500 g", pricePaise: 28000, active: true },
+        { id: "demo-honey-1kg", name: "Natura AGMARK Honey", packSize: "1 kg", pricePaise: 52000, active: true },
+        { id: "demo-gift-pack", name: "Honey Gift Pack", packSize: "250 g", pricePaise: 19500, active: true }
+    ];
+    let demoSaleNumber = 104;
 
     function byId(id) {
         return document.getElementById(id);
@@ -71,8 +78,8 @@
                     handleAuthState(state.user);
                 }
             }, error => {
-                console.error("Could not watch franchise access approval.", error);
-                showNotice("Could not refresh your franchise access status.", "error");
+                console.error("Could not refresh franchise manager access.", error);
+                showNotice("Could not refresh your manager access.", "error");
             })
         );
     }
@@ -123,8 +130,95 @@
         }
     }
 
-    async function handleAuthState(user) {
+    function startDemoPreview() {
         stopListeners();
+        state.demoMode = true;
+        state.user = null;
+        state.access = { locationId: "demo-shop", locationName: "Sample franchise" };
+        state.products = demoProducts.map(product => ({ ...product }));
+        state.stock = new Map([
+            ["demo-honey-500", { balance: 12 }],
+            ["demo-honey-1kg", { balance: 7 }],
+            ["demo-gift-pack", { balance: 5 }]
+        ]);
+        state.sales = [
+            {
+                id: "DEMO-103",
+                billNumber: "DEMO-103",
+                createdAt: new Date(Date.now() - 60 * 60 * 1000),
+                paymentMethod: "upi",
+                totalPaise: 56000,
+                items: [
+                    { name: "Natura AGMARK Honey", quantity: 2, unitPricePaise: 28000, lineTotalPaise: 56000 }
+                ]
+            },
+            {
+                id: "DEMO-102",
+                billNumber: "DEMO-102",
+                createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
+                paymentMethod: "cash",
+                totalPaise: 71500,
+                items: [
+                    { name: "Natura AGMARK Honey", quantity: 1, unitPricePaise: 52000, lineTotalPaise: 52000 },
+                    { name: "Honey Gift Pack", quantity: 1, unitPricePaise: 19500, lineTotalPaise: 19500 }
+                ]
+            }
+        ];
+        state.movements = [
+            {
+                type: "received",
+                productName: "Natura AGMARK Honey · 500 g",
+                createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+                quantityDelta: 6,
+                newBalance: 12
+            },
+            {
+                type: "sale",
+                productName: "Honey Gift Pack",
+                createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
+                quantityDelta: -1,
+                newBalance: 5,
+                billNumber: "DEMO-102"
+            }
+        ];
+        state.cart = new Map();
+        state.pendingSale = null;
+        state.stockEdit = null;
+        state.retryAllowed = false;
+        state.busy = false;
+        byId("accountLabel").textContent = "Sample franchise · Demo preview";
+        byId("signOutButton").hidden = true;
+        byId("exitDemoButton").hidden = false;
+        byId("demoBanner").hidden = false;
+        byId("productSearch").value = "";
+        byId("customerName").value = "";
+        byId("saleNotes").value = "";
+        byId("paymentMethod").value = "cash";
+        byId("receipt").replaceChildren();
+        byId("receipt").hidden = true;
+        document.querySelectorAll(".tabs [data-view]").forEach(button =>
+            button.setAttribute("aria-selected", String(button.dataset.view === "billing")));
+        document.querySelectorAll(".panel[data-panel]").forEach(panel =>
+            panel.classList.toggle("is-active", panel.dataset.panel === "billing"));
+        showSection("businessSection");
+        renderAll();
+        showNotice("Demo preview is ready. This sample data is not connected to your account.", "info");
+    }
+
+    function exitDemoPreview() {
+        if (byId("stockDialog").open) byId("stockDialog").close();
+        state.demoMode = false;
+        byId("demoBanner").hidden = true;
+        byId("exitDemoButton").hidden = true;
+        handleAuthState(auth.currentUser);
+    }
+
+    async function handleAuthState(user) {
+        if (state.demoMode && !user) return;
+        stopListeners();
+        state.demoMode = false;
+        byId("demoBanner").hidden = true;
+        byId("exitDemoButton").hidden = true;
         state.user = user;
         state.access = null;
         state.products = [];
@@ -340,9 +434,10 @@
         byId("mobileCartItemCount").textContent = itemLabel;
         byId("mobileBillTotal").textContent = money(totalPaise);
         byId("mobileCartBar").hidden = itemCount === 0;
-        byId("finishSale").disabled = !state.cart.size || !navigator.onLine || state.busy ||
+        byId("finishSale").disabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
             (Boolean(state.pendingSale) && !state.retryAllowed);
-        byId("finishSale").textContent = state.pendingSale ? "Retry same bill" : "Finish bill";
+        byId("finishSale").textContent = state.demoMode ? "Preview demo bill" :
+            state.pendingSale ? "Retry same bill" : "Finish bill";
         byId("checkSaleStatus").hidden = !state.pendingSale;
         byId("checkSaleStatus").disabled = state.busy || !navigator.onLine;
         ["paymentMethod", "customerName", "saleNotes"].forEach(id => {
@@ -364,19 +459,19 @@
                 node("strong", "", product.name || "Product"),
                 node("div", "muted", `${product.packSize || ""} · ${stockBalance(product.id)} in stock`)
             );
-            const countOperation = readPendingMovement(pendingMovementKey(product.id, "count"));
-            const receiveOperation = readPendingMovement(pendingMovementKey(product.id, "received"));
+            const countOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "count"));
+            const receiveOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "received"));
             const actions = node("div", "stock-actions");
             const countButton = node("button", "secondary", countOperation ? "Retry count" : "Count stock");
             countButton.type = "button";
             countButton.dataset.stockAction = "count";
             countButton.dataset.productId = product.id;
-            countButton.disabled = state.busy || !navigator.onLine;
+            countButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
             const receiveButton = node("button", "secondary", receiveOperation ? "Retry receipt" : "Receive stock");
             receiveButton.type = "button";
             receiveButton.dataset.stockAction = "received";
             receiveButton.dataset.productId = product.id;
-            receiveButton.disabled = state.busy || !navigator.onLine;
+            receiveButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
             actions.append(countButton, receiveButton);
             row.append(detail, actions);
             container.append(row);
@@ -400,10 +495,12 @@
 
     function openStockDialog(productId, type) {
         if (state.busy) return;
-        const key = pendingMovementKey(productId, type);
-        if (readPendingMovement(key)) {
-            recordStock(productId, type);
-            return;
+        if (!state.demoMode) {
+            const key = pendingMovementKey(productId, type);
+            if (readPendingMovement(key)) {
+                recordStock(productId, type);
+                return;
+            }
         }
         const product = state.products.find(item => item.id === productId);
         if (!product) return;
@@ -502,7 +599,9 @@
         receipt.replaceChildren();
         receipt.hidden = false;
         receipt.append(node("h2", "", `Bill ${sale.billNumber || sale.saleId}`));
-        receipt.append(node("p", "", `${state.access.locationName || "Assigned franchise"} · ${dateText(sale.createdAt || sale.createdAtMillis)}`));
+        receipt.append(node("p", "", state.demoMode
+            ? `Sample preview only · ${dateText(sale.createdAt || sale.createdAtMillis)}`
+            : `${state.access.locationName || "Assigned franchise"} · ${dateText(sale.createdAt || sale.createdAtMillis)}`));
         (sale.items || []).forEach(item => {
             receipt.append(node("p", "", `${item.name || "Product"} × ${item.quantity} @ ${money(item.unitPricePaise)} · ${money(item.lineTotalPaise)}`));
         });
@@ -510,6 +609,48 @@
     }
 
     function finishSale() {
+        if (state.demoMode) {
+            if (!state.cart.size || state.busy) return;
+            const items = [...state.cart.entries()].map(([productId, quantity]) => {
+                const product = state.products.find(item => item.id === productId);
+                return {
+                    productId,
+                    name: product.name,
+                    quantity,
+                    unitPricePaise: product.pricePaise,
+                    lineTotalPaise: product.pricePaise * quantity
+                };
+            });
+            const saleId = `DEMO-${demoSaleNumber++}`;
+            const sale = {
+                saleId,
+                billNumber: saleId,
+                createdAt: new Date(),
+                paymentMethod: byId("paymentMethod").value,
+                items,
+                totalPaise: items.reduce((total, item) => total + item.lineTotalPaise, 0)
+            };
+            items.forEach(item => {
+                const newBalance = stockBalance(item.productId) - item.quantity;
+                state.stock.set(item.productId, { balance: newBalance });
+                state.movements.unshift({
+                    type: "sale",
+                    productName: item.name,
+                    createdAt: sale.createdAt,
+                    quantityDelta: -item.quantity,
+                    newBalance,
+                    billNumber: sale.billNumber
+                });
+            });
+            state.sales.unshift(sale);
+            state.cart.clear();
+            byId("customerName").value = "";
+            byId("saleNotes").value = "";
+            renderAll();
+            renderReceipt(sale);
+            showNotice("Demo bill previewed. No real sale or stock record was created.", "success");
+            return;
+        }
         if (!navigator.onLine || !state.cart.size || state.busy) {
             if (!navigator.onLine) showNotice("Reconnect before saving a bill. Offline sales are not queued.", "error");
             return;
@@ -604,6 +745,28 @@
     }
 
     async function recordStock(productId, type) {
+        if (state.demoMode) {
+            const quantity = Number(byId("stockQuantity").value);
+            if (!Number.isSafeInteger(quantity) || quantity < 0 || (type === "received" && quantity < 1)) {
+                showNotice("Enter a valid whole-number quantity.", "error");
+                return;
+            }
+            const currentBalance = stockBalance(productId);
+            const newBalance = type === "count" ? quantity : currentBalance + quantity;
+            state.stock.set(productId, { balance: newBalance });
+            state.movements.unshift({
+                type,
+                productName: state.products.find(product => product.id === productId)?.name || "Sample product",
+                createdAt: new Date(),
+                quantityDelta: newBalance - currentBalance,
+                newBalance
+            });
+            byId("stockDialog").close();
+            state.stockEdit = null;
+            renderAll();
+            showNotice("Sample stock updated in this demo only. Nothing was saved.", "success");
+            return;
+        }
         if (!navigator.onLine || state.busy) {
             if (!navigator.onLine) showNotice("Reconnect before recording stock changes.", "error");
             return;
@@ -711,6 +874,8 @@
             console.error("Franchise manager sign-out failed.", error);
             showNotice("Could not sign out. Please try again.", "error");
         }));
+        byId("demoPreviewButton").addEventListener("click", startDemoPreview);
+        byId("exitDemoButton").addEventListener("click", exitDemoPreview);
         byId("productGrid").addEventListener("click", event => {
             const button = event.target.closest("[data-add-product]");
             if (button) addToCart(button.dataset.addProduct);
@@ -748,7 +913,7 @@
         window.addEventListener("online", renderCart);
         window.addEventListener("offline", () => {
             renderCart();
-            showNotice("You are offline. Bills and stock changes are not queued.", "error");
+            if (!state.demoMode) showNotice("You are offline. Bills and stock changes are not queued.", "error");
         });
         window.addEventListener("beforeunload", event => {
             if (!state.pendingSale) return;
