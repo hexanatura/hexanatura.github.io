@@ -26,7 +26,9 @@
     "@firebase/app": "0.16.6",
     "@firebase/app-compat": "0.5.22",
     "@grpc/grpc-js": "^1.14.7",
-    "rimraf": "^6.1.4"
+    "axios": "1.23.0",
+    "rimraf": "^6.1.4",
+    "websocket-driver": "0.8.3"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
