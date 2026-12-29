@@ -43,6 +43,18 @@
         return element("div", className + " lb-product-photo-placeholder", "🍯");
     }
 
+    function normalizePaymentMethod(value) {
+        const method = String(value || "").toLowerCase();
+        return ["cash", "upi", "card", "other"].includes(method) ? method : "other";
+    }
+
+    function paymentBadge(value) {
+        const method = normalizePaymentMethod(value);
+        const badge = element("span", "lb-payment-badge", String(value || "Other").toUpperCase());
+        badge.dataset.method = method;
+        return badge;
+    }
+
     class LocalBusinessManager {
         constructor() {
             this.db = window.db;
@@ -59,6 +71,7 @@
             this.selectedLocationId = localStorage.getItem("naturaLocalLocation") || "";
             this.activeView = "billing";
             this.editingProductId = null;
+            this.productPhotoObjectUrl = null;
             this.receiptSale = null;
             this.pendingSale = null;
             this.pendingSaleRetryAllowed = false;
@@ -90,6 +103,19 @@
             document.getElementById("lb-location-form").addEventListener("submit", event => {
                 event.preventDefault();
                 this.addLocation();
+            });
+            document.getElementById("lb-add-product").addEventListener("click", () => {
+                this.setView("products");
+                document.getElementById("lb-product-name").focus();
+            });
+            document.getElementById("lb-payment-options").addEventListener("click", event => {
+                const button = event.target.closest("[data-method]");
+                if (!button || button.disabled) return;
+                document.getElementById("lb-payment").value = button.dataset.method;
+                this.renderPaymentOptions();
+            });
+            document.getElementById("lb-product-photo").addEventListener("change", event => {
+                this.previewProductPhoto(event.target.files[0] || null);
             });
             document.getElementById("lb-billing-products").addEventListener("click", event => {
                 const button = event.target.closest("[data-add-product]");
@@ -525,7 +551,17 @@
             ["lb-payment", "lb-customer", "lb-notes"].forEach(id => {
                 document.getElementById(id).disabled = Boolean(this.pendingSale);
             });
+            this.renderPaymentOptions();
             document.getElementById("lb-location").disabled = Boolean(this.pendingSale) || !this.locations.length;
+        }
+
+        renderPaymentOptions() {
+            const selectedMethod = document.getElementById("lb-payment").value;
+            const disabled = Boolean(this.pendingSale);
+            document.querySelectorAll("#lb-payment-options [data-method]").forEach(button => {
+                button.setAttribute("aria-pressed", String(button.dataset.method === selectedMethod));
+                button.disabled = disabled;
+            });
         }
 
         async finishSale() {
@@ -659,7 +695,9 @@
             (sale.items || []).forEach(item => {
                 container.append(element("p", "", `${item.name || "Product"} (${item.packSize || ""}) × ${item.quantity} @ ${money(item.unitPricePaise)} each · ${money(item.lineTotalPaise)}`));
             });
-            container.append(element("p", "", `Payment: ${String(sale.paymentMethod || "").toUpperCase()}`));
+            const payment = element("p", "lb-receipt-payment", "Payment: ");
+            payment.append(paymentBadge(sale.paymentMethod));
+            container.append(payment);
             container.append(element("p", "", `Total: ${money(sale.totalPaise)}`));
             if (sale.customerName) container.append(element("p", "", "Customer: " + sale.customerName));
             if (sale.notes) container.append(element("p", "", "Notes: " + sale.notes));
@@ -784,14 +822,18 @@
                 return;
             }
             this.movements.forEach(movement => {
-                const row = element("div", "lb-movement");
+                const movementClass = movement.type === "sale" ? "lb-movement-sale" :
+                    movement.type === "received" ? "lb-movement-received" : "lb-movement-other";
+                const row = element("div", `lb-movement ${movementClass}`);
                 const type = movement.type === "count" ? "Morning count" :
                     movement.type === "received" ? "Stock received" :
                         movement.type === "sale" ? `Sale ${movement.billNumber || ""}` : "Stock adjustment";
                 const staff = movement.staffEmail || "Staff";
+                const deltaClass = movement.quantityDelta < 0 ? "negative" :
+                    movement.quantityDelta > 0 ? "positive" : "neutral";
                 row.append(
                     element("span", "", `${type}: ${movement.productName || movement.productId} · ${staff} · ${timestampText(movement.createdAt)}`),
-                    element("strong", "", `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta} → ${movement.newBalance}`)
+                    element("strong", `lb-movement-delta ${deltaClass}`, `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta} → ${movement.newBalance}`)
                 );
                 container.append(row);
             });
@@ -819,6 +861,32 @@
             });
         }
 
+        previewProductPhoto(file) {
+            if (this.productPhotoObjectUrl) {
+                URL.revokeObjectURL(this.productPhotoObjectUrl);
+                this.productPhotoObjectUrl = null;
+            }
+            const existingPhotoUrl = this.products.find(product => product.id === this.editingProductId)?.photoUrl;
+            const imageUrl = file ? URL.createObjectURL(file) : existingPhotoUrl || "";
+            const preview = document.getElementById("lb-product-photo-preview");
+            const image = document.getElementById("lb-product-photo-preview-image");
+            const name = document.getElementById("lb-product-photo-preview-name");
+            if (!imageUrl) {
+                image.removeAttribute("src");
+                name.textContent = "";
+                preview.hidden = true;
+                return;
+            }
+            if (file) this.productPhotoObjectUrl = imageUrl;
+            image.src = imageUrl;
+            image.onerror = () => {
+                preview.hidden = true;
+                this.showNotice("Could not display this product photo. Choose another image.", "error");
+            };
+            name.textContent = file?.name || "Current product image";
+            preview.hidden = false;
+        }
+
         editProduct(productId) {
             const product = this.products.find(item => item.id === productId);
             if (!product) return;
@@ -827,6 +895,7 @@
             document.getElementById("lb-product-pack").value = product.packSize || "";
             document.getElementById("lb-product-price").value = (Number(product.pricePaise) / 100).toFixed(2);
             document.getElementById("lb-product-photo").value = "";
+            this.previewProductPhoto(null);
             document.getElementById("lb-product-form-title").textContent = "Edit local product";
             document.getElementById("lb-product-save").textContent = "Save changes";
             document.getElementById("lb-product-cancel").hidden = false;
@@ -836,6 +905,7 @@
         resetProductForm() {
             this.editingProductId = null;
             document.getElementById("lb-product-form").reset();
+            this.previewProductPhoto(null);
             document.getElementById("lb-product-form-title").textContent = "Add a local product";
             document.getElementById("lb-product-save").textContent = "Save product";
             document.getElementById("lb-product-cancel").hidden = true;
@@ -945,11 +1015,18 @@
             this.sales.forEach(sale => {
                 const card = element("div", "lb-history-card");
                 card.dataset.saleId = sale.id;
-                card.append(
+                const header = element("div", "lb-history-header");
+                header.append(
                     element("h3", "", sale.billNumber || sale.id),
-                    element("p", "", `${timestampText(sale.createdAt)} · ${sale.items?.length || 0} line item(s) · ${String(sale.paymentMethod || "").toUpperCase()}`),
                     element("strong", "", money(sale.totalPaise))
                 );
+                const metadata = element("div", "lb-history-meta");
+                metadata.append(
+                    element("span", "", timestampText(sale.createdAt || sale.createdAtMillis)),
+                    element("span", "", `${sale.items?.length || 0} product line(s)`),
+                    paymentBadge(sale.paymentMethod)
+                );
+                card.append(header, metadata);
                 container.append(card);
             });
         }

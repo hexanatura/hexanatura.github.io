@@ -288,7 +288,7 @@
             }
             if (access.status === "active" && access.locationId) {
                 state.access = access;
-                byId("accountLabel").textContent = `${user.email || "Manager"} · ${access.locationName || "Assigned franchise"}`;
+                byId("accountLabel").textContent = `${access.locationName || "Assigned franchise"} · Franchise manager`;
                 showSection("businessSection");
                 restorePendingSale();
                 startBusinessListeners();
@@ -343,7 +343,7 @@
                     showNotice("Your assigned franchise location is unavailable. Contact the administrator.", "error");
                     return;
                 }
-                byId("accountLabel").textContent = `${state.user.email || "Manager"} · ${snapshot.data().name || state.access.locationName}`;
+                byId("accountLabel").textContent = `${snapshot.data().name || state.access.locationName || "Assigned franchise"} · Franchise manager`;
             }, error => showNotice("Could not load your assigned franchise: " + error.message, "error")),
             db.collection("localProducts").where("active", "==", true).onSnapshot(snapshot => {
                 state.products = snapshot.docs
@@ -378,6 +378,20 @@
     function stockBalance(productId) {
         const balance = state.stock.get(productId)?.balance;
         return Number.isSafeInteger(balance) && balance >= 0 ? balance : 0;
+    }
+
+    function normalizePaymentMethod(value) {
+        const method = String(value || "").toLowerCase();
+        return ["cash", "upi", "card", "other"].includes(method) ? method : "other";
+    }
+
+    function renderPaymentOptions() {
+        const selectedMethod = byId("paymentMethod").value;
+        const disabled = Boolean(state.pendingSale) || state.busy;
+        document.querySelectorAll("#paymentOptions [data-method]").forEach(button => {
+            button.setAttribute("aria-pressed", String(button.dataset.method === selectedMethod));
+            button.disabled = disabled;
+        });
     }
 
     function renderProductImage(product, className) {
@@ -490,6 +504,7 @@
         ["paymentMethod", "customerName", "saleNotes"].forEach(id => {
             byId(id).disabled = Boolean(state.pendingSale) || state.busy;
         });
+        renderPaymentOptions();
     }
 
     function renderStock() {
@@ -584,7 +599,11 @@
                 node("span", "", dateText(sale.createdAt || sale.createdAtMillis)),
                 node("span", "", `${sale.items?.length || 0} product line(s)`)
             );
-            if (sale.paymentMethod) metadata.append(node("span", "", String(sale.paymentMethod).toUpperCase()));
+            if (sale.paymentMethod) {
+                const payment = node("span", "payment-badge", String(sale.paymentMethod).toUpperCase());
+                payment.dataset.method = normalizePaymentMethod(sale.paymentMethod);
+                metadata.append(payment);
+            }
             if (sale.customerName) metadata.append(node("span", "", sale.customerName));
             details.append(
                 node("strong", "history-number", sale.billNumber || sale.id),
@@ -727,7 +746,9 @@
             ["Payment", String(sale.paymentMethod || "—").toUpperCase()]
         ].forEach(([label, value]) => {
             const field = node("div", "receipt-meta-item");
-            field.append(node("span", "receipt-label", label), node("span", "receipt-value", value));
+            const valueElement = node("span", label === "Payment" ? "receipt-value payment-badge" : "receipt-value", value);
+            if (label === "Payment") valueElement.dataset.method = normalizePaymentMethod(sale.paymentMethod);
+            field.append(node("span", "receipt-label", label), valueElement);
             metadata.append(field);
         });
         if (sale.customerName) {
@@ -1062,6 +1083,12 @@
             state.stockEdit = null;
         });
         byId("mobileSellButton").addEventListener("click", finishSale);
+        byId("paymentOptions").addEventListener("click", event => {
+            const button = event.target.closest("[data-method]");
+            if (!button || button.disabled) return;
+            byId("paymentMethod").value = button.dataset.method;
+            renderPaymentOptions();
+        });
         document.querySelectorAll(".tabs [data-view]").forEach(button => {
             button.addEventListener("click", () => {
                 document.querySelectorAll(".tabs [data-view]").forEach(tab =>
