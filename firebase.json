@@ -70,6 +70,19 @@
         ]
       },
       {
+        "source": "/franchise-manager.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      },
+      {
         "source": "/promo-codes.html",
         "headers": [
           {

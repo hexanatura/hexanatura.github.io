@@ -8,6 +8,11 @@
   <title>Dashboard - Natura Honey</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://www.hexahoney.in/dashboard.html">
+  <link rel="manifest" href="/dashboard.webmanifest">
+  <meta name="theme-color" content="#166534">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Natura Manager">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2700,6 +2705,11 @@ body {
                     <div class="menu-text">Product Stock</div>
                 </div>
 
+                <div class="menu-item" id="menuLocalBusiness">
+                    <div class="menu-icon"><i class="fas fa-cash-register"></i></div>
+                    <div class="menu-text">Local Business</div>
+                </div>
+
                 <div class="menu-item" id="menuCustomers">
     <div class="menu-icon"><i class="fas fa-users"></i></div>
     <div class="menu-text">Customers</div>
@@ -2797,6 +2807,12 @@ body {
                     </a>
                     <button class="icon-btn" onclick="location.reload()">
                         <i class="fas fa-sync"></i>
+                    </button>
+                    <button class="icon-btn" id="installManagerApp" type="button" aria-label="Install Natura Manager" title="Install Natura Manager" hidden>
+                        <i class="fas fa-download"></i>
+                    </button>
+                    <button class="icon-btn" id="enableManagerNotifications" type="button" aria-label="Enable phone notifications" title="Enable phone notifications" hidden>
+                        <i class="fas fa-bell"></i>
                     </button>
                     <a href="mailto:hexahoney.info@gmail.com" class="icon-btn">
                         <i class="fas fa-envelope"></i>
@@ -3061,6 +3077,8 @@ body {
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="order-data.js?v=20261107-orders-group"></script>
 <script>
     var firebaseConfig = {
@@ -3075,7 +3093,147 @@ body {
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
+    window.db = db;
     window.careerFunctions = firebase.app().functions("asia-south1");
+    const MANAGER_FCM_VAPID_KEY = "CONFIGURE_FROM_FIREBASE_CONSOLE";
+    const managerNotificationsButton = document.getElementById("enableManagerNotifications");
+    const managerPushConfigured = MANAGER_FCM_VAPID_KEY !== "CONFIGURE_FROM_FIREBASE_CONSOLE";
+    managerNotificationsButton.hidden = !managerPushConfigured;
+
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register("/service-worker.js", { scope: "/dashboard.html" })
+            .catch(error => console.error("Manager service worker could not be registered:", error));
+    }
+
+    let deferredManagerInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        deferredManagerInstallPrompt = event;
+        const installButton = document.getElementById("installManagerApp");
+        if (installButton) installButton.hidden = false;
+    });
+    const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isAppleMobile && !navigator.standalone) {
+        document.getElementById("installManagerApp").hidden = false;
+    }
+    document.getElementById("installManagerApp").addEventListener("click", async () => {
+        if (!deferredManagerInstallPrompt) {
+            alert("On iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen.");
+            return;
+        }
+        deferredManagerInstallPrompt.prompt();
+        await deferredManagerInstallPrompt.userChoice;
+        deferredManagerInstallPrompt = null;
+        document.getElementById("installManagerApp").hidden = true;
+    });
+
+    async function registerManagerPushDevice(user) {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+            throw new Error("Push notifications are not supported by this browser.");
+        }
+        if (!MANAGER_FCM_VAPID_KEY || MANAGER_FCM_VAPID_KEY === "CONFIGURE_FROM_FIREBASE_CONSOLE") {
+            throw new Error("Add the Firebase Web Push certificate key in dashboard.html before enabling alerts.");
+        }
+        if (!await firebase.messaging.isSupported()) {
+            throw new Error("Firebase push notifications are not supported in this browser.");
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const messaging = firebase.messaging();
+        const token = await messaging.getToken({
+            vapidKey: MANAGER_FCM_VAPID_KEY,
+            serviceWorkerRegistration: registration
+        });
+        if (!token) throw new Error("Firebase did not return a notification token.");
+
+        const deviceStorageKey = `naturaManagerDeviceId:${user.uid}`;
+        let deviceId = localStorage.getItem(deviceStorageKey);
+        if (!deviceId) {
+            deviceId = window.crypto?.randomUUID
+                ? window.crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            localStorage.setItem(deviceStorageKey, deviceId);
+        }
+        await db.collection("managerNotificationDevices").doc(deviceId).set({
+            uid: user.uid,
+            token,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        if (!window.managerPushForegroundListener) {
+            window.managerPushForegroundListener = messaging.onMessage(payload => {
+                const data = payload.data || {};
+                navigator.serviceWorker.ready.then(serviceWorker =>
+                    serviceWorker.showNotification(data.title || "Natura Manager", {
+                        body: data.body || "New business activity",
+                        icon: "/natura-manager-icon.svg",
+                        data: { url: data.url || "/dashboard.html" },
+                        tag: `${data.pushType || "activity"}-${data.pushId || Date.now()}`
+                    })
+                ).catch(error => console.error("Foreground manager notification failed:", error));
+            });
+        }
+        return true;
+    }
+
+    async function unregisterManagerPushDevice(user) {
+        const deviceId = localStorage.getItem(`naturaManagerDeviceId:${user.uid}`);
+        if (deviceId) {
+            await db.collection("managerNotificationDevices").doc(deviceId).delete();
+        }
+    }
+
+    document.getElementById("enableManagerNotifications").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        const user = firebase.auth().currentUser;
+        if (!user) {
+            alert("Sign in to the manager before enabling phone notifications.");
+            return;
+        }
+        if (!("Notification" in window)) {
+            alert("Phone notifications are not supported by this browser.");
+            return;
+        }
+        button.disabled = true;
+        try {
+            if (MANAGER_FCM_VAPID_KEY === "CONFIGURE_FROM_FIREBASE_CONSOLE") {
+                throw new Error("Add the Firebase Web Push certificate key in dashboard.html before enabling alerts.");
+            }
+            const permission = await Notification.requestPermission();
+            if (permission !== "granted") {
+                throw new Error("Notification permission was not granted.");
+            }
+            await registerManagerPushDevice(user);
+            button.title = "Phone notifications enabled";
+            button.setAttribute("aria-label", "Phone notifications enabled");
+            alert("Phone notifications are enabled on this device.");
+        } catch (error) {
+            console.error("Manager push notification setup failed:", error);
+            alert(error.message || "Could not enable phone notifications.");
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    function openManagerPushTarget() {
+        const url = new URL(window.location.href);
+        const type = url.searchParams.get("pushType");
+        const id = url.searchParams.get("pushId");
+        if (!type || !id) return;
+        url.searchParams.delete("pushType");
+        url.searchParams.delete("pushId");
+        history.replaceState({}, "", url.pathname + url.search + url.hash);
+
+        if (type === "order") {
+            openDashboardOrderModal(id);
+        } else if (type === "message") {
+            document.querySelectorAll(".menu-item").forEach(item => item.classList.remove("active"));
+            document.getElementById("menuMessages").classList.add("active");
+            window.pendingManagerMessageId = id;
+            loadMessagesPage();
+            setTimeout(() => window.messagesManager?.highlightMessage(id), 1500);
+        }
+    }
 
     class QueryManager {
         constructor() { this.cache = new Map(); this.pending = new Map(); }
@@ -4589,6 +4747,10 @@ function highlightOrderInTable(orderId) {
         const dashboard = document.getElementById("dashboardBody");
         if (!dynamic || !dashboard) return;
 
+        if (window.localBusinessManager) {
+            window.localBusinessManager.cleanup();
+            window.localBusinessManager = null;
+        }
         cleanupManager.cleanup();
         
         dynamic.innerHTML = `
@@ -4644,14 +4806,16 @@ function highlightOrderInTable(orderId) {
     
 
     function loadMessagesPage() {
-        loadHTML("contact-submissions.html").then(() => {
+        return loadHTML("contact-submissions.html").then(() => {
             const user = firebase.auth().currentUser;
             if (user) {
                 setTimeout(() => {
                     if (window.messagesManager) {
                         window.messagesManager.cleanup();
                     }
-                    window.messagesManager = new MessagesManager();
+                    if (window.MessagesManager) {
+                        window.messagesManager = new window.MessagesManager();
+                    }
                 }, 100);
             }
         });
@@ -4669,8 +4833,12 @@ function highlightOrderInTable(orderId) {
         loadHTML("product-stock.html");
     }
 
+    function loadLocalBusinessPage() {
+        loadHTML("local-business.html");
+    }
+
     function loadPromoPage()    { loadHTML("promo-codes.html"); }
-    function loadOrdersPage()   { loadHTML("orders.html"); }
+    function loadOrdersPage()   { return loadHTML("orders.html"); }
     function loadCustomersPage(){ loadHTML("customers.html"); }
     function loadReviewsPage() { loadHTML("reviews.html"); }
     function loadPromoPage() { loadHTML("promo-codes.html"); }
@@ -4862,6 +5030,9 @@ function closeMobileMenu() {
                 case 'Product Stock':
                     loadProductStockPage();
                     break;
+                case 'Local Business':
+                    loadLocalBusinessPage();
+                    break;
                 case 'Customers':
                     localStorage.setItem(LAST_OPEN.customers, Date.now());
                     updateBadge(document.getElementById("countCustomers"), 0);
@@ -5005,7 +5176,15 @@ function closeMobileMenu() {
     if (logoutBtn) {
         logoutBtn.addEventListener("click", (e) => {
             e.stopPropagation();
-            firebase.auth().signOut().catch(console.error);
+            const user = firebase.auth().currentUser;
+            const signOut = () => firebase.auth().signOut().catch(console.error);
+            if (user) {
+                unregisterManagerPushDevice(user)
+                    .catch(error => console.error("Could not remove this device's manager alert token:", error))
+                    .finally(signOut);
+            } else {
+                signOut();
+            }
         });
     }
 
@@ -5046,6 +5225,12 @@ function closeMobileMenu() {
             
             initMenuCounts();
             initDashboard();
+            if (managerPushConfigured && "Notification" in window && Notification.permission === "granted") {
+                registerManagerPushDevice(user).catch(error => {
+                    console.error("Previously enabled manager notifications could not be refreshed:", error);
+                });
+            }
+            openManagerPushTarget();
 
         } catch (err) {
             if (dashboardEl) dashboardEl.style.display = "none";

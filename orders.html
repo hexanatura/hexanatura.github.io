@@ -879,6 +879,7 @@
   let orders = [],
     filtered = [],
     editing = null;
+  let pendingOpenOrderId = null;
 
   function toast(m, y = "success") {
     tt.textContent = m;
@@ -1022,11 +1023,13 @@
     orders = allOrders;
     if (allOrders.length === 0) {
       empty();
+      tryOpenRequestedOrder();
       return;
     }
 
     requestAnimationFrame(() => {
       list(allOrders);
+      tryOpenRequestedOrder();
     });
   }
 
@@ -1438,6 +1441,28 @@
       toast("Error loading order details", "error");
     }
   }
+
+  function tryOpenRequestedOrder() {
+    if (!pendingOpenOrderId) return;
+    const order = orders.find(item =>
+      item.id === pendingOpenOrderId ||
+      String(item.orderId || "") === pendingOpenOrderId
+    );
+    if (!order) return;
+    pendingOpenOrderId = null;
+    open(order.id, order.userId, order._source);
+  }
+
+  window.ordersManager = {
+    highlightAndOpenOrder(orderId) {
+      pendingOpenOrderId = String(orderId);
+      tryOpenRequestedOrder();
+    },
+    highlightOrder(orderId) {
+      pendingOpenOrderId = String(orderId);
+      tryOpenRequestedOrder();
+    }
+  };
 
   function displayOrderDetails(o) {
     const ad = o.shippingAddress

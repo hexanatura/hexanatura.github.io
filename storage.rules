@@ -1,6 +1,27 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.admin == true;
+    }
+
+    function isActiveFranchiseManager() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        firestore.exists(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
+    }
+
+    match /local-products/{productId}/{fileName} {
+      allow read: if isAdmin() || isActiveFranchiseManager();
+      allow create, update: if isAdmin() &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

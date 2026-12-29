@@ -724,6 +724,9 @@
                             });
 
                             this.applyFilters();
+                            if (this.pendingHighlightId) {
+                                this.highlightMessage(this.pendingHighlightId);
+                            }
                         },
                         (error) => {
                             console.error('Error loading messages:', error);
@@ -957,6 +960,15 @@
                 }
             }
 
+            highlightMessage(messageId) {
+                if (!this.messages.some(message => message.id === messageId)) {
+                    this.pendingHighlightId = messageId;
+                    return;
+                }
+                this.pendingHighlightId = null;
+                this.viewMessage(messageId);
+            }
+
             replyToMessage(messageId = null) {
                 const id = messageId || this.currentMessageId;
                 const message = this.messages.find(msg => msg.id === id);
@@ -1109,7 +1121,8 @@
             }
         }
 
-        // Authentication Handler
+        window.MessagesManager = MessagesManager;
+
 // Authentication Handler
 firebase.auth().onAuthStateChanged(async (user) => {
     if (!user) {
@@ -1139,6 +1152,11 @@ firebase.auth().onAuthStateChanged(async (user) => {
         
         // User is authenticated as admin, initialize messages manager
         window.messagesManager = new MessagesManager();
+        if (window.pendingManagerMessageId) {
+            const messageId = window.pendingManagerMessageId;
+            window.pendingManagerMessageId = null;
+            window.messagesManager.highlightMessage(messageId);
+        }
         
     } catch (error) {
         console.error('Auth check failed:', error);

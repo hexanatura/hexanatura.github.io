@@ -13,7 +13,20 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuth() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.admin == true;
+    }
+
+    function isActiveFranchiseManager() {
+      return isAuth() &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function managesLocation(locationId) {
+      return isActiveFranchiseManager() &&
+        get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
     }
 
     // Promo Codes
@@ -115,6 +128,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    match /franchiseManagers/{uid} {
+      allow read: if isAdmin() || (isAuth() && request.auth.uid == uid);
+      allow write: if false;
+    }
+
     // Activity Log
     match /activities/{activityId} {
       allow read: if isAdmin();
@@ -126,6 +144,46 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
+    }
+
+    // Local business data is intentionally separate from online products and orders.
+    match /localProducts/{productId} {
+      allow read: if isAdmin() || (isActiveFranchiseManager() && resource.data.active == true);
+      allow write: if isAdmin();
+    }
+
+    match /localLocations/{locationId} {
+      allow read: if isAdmin() || managesLocation(locationId);
+      allow write: if isAdmin();
+
+      match /stock/{productId} {
+        allow read: if isAdmin() || managesLocation(locationId);
+        allow write: if false;
+      }
+    }
+
+    match /localSales/{saleId} {
+      allow read: if isAdmin() || managesLocation(resource.data.locationId);
+      allow write: if false;
+    }
+
+    match /localStockMovements/{movementId} {
+      allow read: if isAdmin() || managesLocation(resource.data.locationId);
+      allow write: if false;
+    }
+
+    match /managerNotificationDevices/{deviceId} {
+      allow read: if isAdmin() && resource.data.uid == request.auth.uid;
+      allow create: if isAdmin() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasAll(['uid', 'token', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'token', 'updatedAt']);
+      allow update: if isAdmin() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasAll(['uid', 'token', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'token', 'updatedAt']);
+      allow delete: if isAdmin() && resource.data.uid == request.auth.uid;
     }
 
     // Settings

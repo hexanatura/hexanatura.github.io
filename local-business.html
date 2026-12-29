@@ -1,0 +1,271 @@
+<style>
+    .lb-page {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 18px;
+        color: #172033;
+    }
+
+    .lb-top, .lb-toolbar, .lb-actions, .lb-tabs, .lb-product-actions, .lb-bill-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .lb-top, .lb-toolbar {
+        justify-content: space-between;
+    }
+
+    .lb-top h1 { font-size: 1.65rem; margin: 0; }
+    .lb-muted { color: #64748b; font-size: 0.88rem; }
+    .lb-toolbar { margin: 18px 0 12px; }
+    .lb-toolbar label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .lb-page select, .lb-page input, .lb-page textarea {
+        min-height: 42px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 9px 11px;
+        background: white;
+        color: #172033;
+        font: inherit;
+        max-width: 100%;
+    }
+    .lb-page textarea { width: 100%; min-height: 76px; resize: vertical; }
+    .lb-page button {
+        min-height: 42px;
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 14px;
+        background: #15803d;
+        color: white;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .lb-page button:disabled { opacity: .55; cursor: not-allowed; }
+    .lb-page .lb-secondary { background: #e2e8f0; color: #172033; }
+    .lb-page .lb-danger { background: #fee2e2; color: #991b1b; }
+    .lb-tabs { overflow-x: auto; margin: 0 0 16px; border-bottom: 1px solid #dbe3ec; }
+    .lb-tabs button { white-space: nowrap; border-radius: 10px 10px 0 0; background: transparent; color: #475569; }
+    .lb-tabs button[aria-selected="true"] { background: #dcfce7; color: #166534; }
+    .lb-notice { display: none; padding: 11px 14px; margin: 0 0 14px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; }
+    .lb-notice[data-kind="error"] { display: block; background: #fef2f2; color: #b91c1c; }
+    .lb-notice[data-kind="success"] { display: block; background: #f0fdf4; color: #166534; }
+    .lb-notice[data-kind="info"] { display: block; }
+    .lb-view { display: none; }
+    .lb-view.is-active { display: block; }
+    .lb-billing-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: 16px; align-items: start; }
+    .lb-panel { border: 1px solid #dbe3ec; background: white; border-radius: 16px; padding: 16px; box-shadow: 0 5px 18px rgba(15, 23, 42, .05); }
+    .lb-panel h2 { font-size: 1.08rem; margin: 0 0 12px; }
+    .lb-products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .lb-product-card { border: 1px solid #e2e8f0; border-radius: 13px; overflow: hidden; background: white; text-align: left; padding: 0 !important; color: #172033 !important; }
+    .lb-product-card img, .lb-product-photo-placeholder { display: block; width: 100%; height: 118px; object-fit: cover; background: #f1f5f9; }
+    .lb-product-photo-placeholder { display: grid; place-items: center; color: #94a3b8; font-size: 2rem; }
+    .lb-product-card-content { display: grid; gap: 4px; padding: 10px; }
+    .lb-product-card-content strong { font-size: .92rem; }
+    .lb-product-card-content span { color: #64748b; font-size: .82rem; }
+    .lb-product-card-content .lb-price { color: #166534; font-size: 1rem; font-weight: 800; }
+    .lb-stock-badge { font-size: .78rem !important; }
+    .lb-cart-empty, .lb-empty { padding: 22px 10px; text-align: center; color: #64748b; }
+    .lb-bill-row { justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #edf2f7; }
+    .lb-bill-name { min-width: 0; flex: 1; }
+    .lb-bill-name strong, .lb-bill-name small { display: block; }
+    .lb-bill-name small { color: #64748b; }
+    .lb-quantity-controls { display: flex; align-items: center; gap: 6px; }
+    .lb-quantity-controls button { min-width: 34px; min-height: 34px; padding: 4px; }
+    .lb-quantity-controls .lb-secondary { padding: 4px 8px; }
+    .lb-total { display: flex; justify-content: space-between; margin: 16px 0; font-size: 1.15rem; font-weight: 800; }
+    .lb-cart-fields { display: grid; gap: 10px; margin: 12px 0; }
+    .lb-cart-fields label, .lb-product-form label { display: grid; gap: 5px; font-size: .86rem; font-weight: 600; }
+    .lb-finish { width: 100%; min-height: 50px !important; font-size: 1rem !important; }
+    .lb-receipt { display: none; margin-top: 12px; padding: 12px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .lb-receipt.is-visible { display: block; }
+    .lb-receipt h3 { margin: 0 0 6px; }
+    .lb-receipt p { margin: 4px 0; }
+    .lb-stock-list, .lb-history-list, .lb-catalog-list { display: grid; gap: 10px; }
+    .lb-stock-row, .lb-history-card, .lb-catalog-card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: white; }
+    .lb-stock-row { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(2, minmax(100px, 160px)) auto; gap: 10px; align-items: end; }
+    .lb-stock-row h3, .lb-history-card h3, .lb-catalog-card h3 { margin: 0; font-size: .96rem; }
+    .lb-stock-row p, .lb-history-card p, .lb-catalog-card p { margin: 3px 0; color: #64748b; font-size: .84rem; }
+    .lb-stock-action { display: grid; gap: 5px; font-size: .8rem; color: #475569; }
+    .lb-stock-actions { display: grid; gap: 6px; }
+    .lb-stock-actions button { min-height: 38px; padding: 6px 10px; }
+    .lb-manager-list { display: grid; gap: 10px; }
+    .lb-manager-list .lb-catalog-card { flex-wrap: wrap; }
+    .lb-manager-list .lb-catalog-card > div { min-width: 180px; }
+    .lb-movement-list { display: grid; gap: 7px; margin-top: 10px; }
+    .lb-movement { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #edf2f7; font-size: .84rem; }
+    .lb-product-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .lb-product-form .lb-form-wide { grid-column: 1 / -1; }
+    .lb-product-form-actions { display: flex; gap: 8px; align-items: center; }
+    .lb-catalog-card { display: flex; align-items: center; gap: 12px; }
+    .lb-catalog-card img, .lb-catalog-photo-placeholder { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #f1f5f9; flex: 0 0 auto; }
+    .lb-catalog-card > div:nth-child(2) { min-width: 0; flex: 1; }
+    .lb-history-card { cursor: pointer; }
+    .lb-history-card:hover { border-color: #86efac; }
+    .lb-location-dialog { border: 0; border-radius: 16px; width: min(420px, calc(100vw - 28px)); padding: 20px; box-shadow: 0 20px 70px rgba(15, 23, 42, .25); }
+    .lb-location-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+    .lb-location-dialog form { display: grid; gap: 12px; }
+    .lb-location-dialog h2 { margin: 0; }
+    @media (max-width: 760px) {
+        .lb-page { padding: 12px; }
+        .lb-top { align-items: flex-start; }
+        .lb-top h1 { font-size: 1.35rem; }
+        .lb-toolbar { align-items: stretch; flex-wrap: wrap; }
+        .lb-toolbar label { flex: 1; }
+        .lb-toolbar select { flex: 1; min-width: 120px; }
+        .lb-billing-layout { grid-template-columns: 1fr; }
+        .lb-stock-row { grid-template-columns: 1fr 1fr; }
+        .lb-stock-row > div:first-child { grid-column: 1 / -1; }
+        .lb-stock-actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+        .lb-product-form { grid-template-columns: 1fr; }
+        .lb-product-form .lb-form-wide { grid-column: auto; }
+    }
+</style>
+
+<div class="lb-page" id="localBusinessApp">
+    <div class="lb-top">
+        <div>
+            <h1>Local Business</h1>
+            <div class="lb-muted">Local catalog, sales, and inventory are separate from the online store.</div>
+        </div>
+    </div>
+    <div class="lb-toolbar">
+        <label for="lb-location">Selected location
+            <select id="lb-location" aria-label="Selected location"></select>
+        </label>
+        <button id="lb-add-location" type="button" class="lb-secondary">Add location</button>
+    </div>
+    <div class="lb-notice" id="lb-notice" role="status" aria-live="polite"></div>
+    <div class="lb-tabs" role="tablist" aria-label="Local business">
+        <button type="button" role="tab" data-view="billing" aria-selected="true">Bill a Sale</button>
+        <button type="button" role="tab" data-view="stock" aria-selected="false">Stock</button>
+        <button type="button" role="tab" data-view="products" aria-selected="false">Local Products</button>
+        <button type="button" role="tab" data-view="history" aria-selected="false">Sales History</button>
+        <button type="button" role="tab" data-view="managerAccess" aria-selected="false">Franchise Access</button>
+    </div>
+
+    <section class="lb-view is-active" data-panel="billing">
+        <div class="lb-billing-layout">
+            <div class="lb-panel">
+                <h2>Tap a product to add it to the bill</h2>
+                <div class="lb-products-grid" id="lb-billing-products"></div>
+            </div>
+            <div class="lb-panel">
+                <h2>Current bill</h2>
+                <div id="lb-cart" class="lb-cart-empty">Tap products to start a bill.</div>
+                <div class="lb-cart-fields">
+                    <label>Payment method
+                        <select id="lb-payment">
+                            <option value="cash">Cash</option>
+                            <option value="upi">UPI</option>
+                            <option value="card">Card</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </label>
+                    <label>Customer or hotel name (optional)
+                        <input id="lb-customer" type="text" maxlength="120" autocomplete="off">
+                    </label>
+                    <label>Notes (optional)
+                        <textarea id="lb-notes" maxlength="500"></textarea>
+                    </label>
+                </div>
+                <div class="lb-total"><span>Total</span><span id="lb-total">₹0.00</span></div>
+                <button class="lb-finish" id="lb-finish" type="button" disabled>Finish Bill</button>
+                <button id="lb-check-status" type="button" class="lb-secondary" hidden>Check whether bill was saved</button>
+                <div class="lb-receipt" id="lb-receipt" aria-live="polite"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="lb-view" data-panel="stock">
+        <div class="lb-panel">
+            <h2>Location stock</h2>
+            <p class="lb-muted">Morning count sets the balance to the physical count. Received stock adds units to the balance.</p>
+            <div class="lb-stock-list" id="lb-stock-list"></div>
+        </div>
+        <div class="lb-panel" style="margin-top:14px">
+            <h2>Recent stock movements</h2>
+            <div class="lb-movement-list" id="lb-movements"></div>
+        </div>
+    </section>
+
+    <section class="lb-view" data-panel="products">
+        <div class="lb-panel">
+            <h2 id="lb-product-form-title">Add a local product</h2>
+            <form class="lb-product-form" id="lb-product-form">
+                <label>Product name
+                    <input id="lb-product-name" type="text" maxlength="120" required>
+                </label>
+                <label>Pack size
+                    <input id="lb-product-pack" type="text" maxlength="60" placeholder="e.g. 500 g glass jar" required>
+                </label>
+                <label>Local selling price (₹)
+                    <input id="lb-product-price" type="number" min="0" max="1000000" step="0.01" required>
+                </label>
+                <label>Product photo
+                    <input id="lb-product-photo" type="file" accept="image/jpeg,image/png,image/webp">
+                </label>
+                <div class="lb-product-form-actions lb-form-wide">
+                    <button id="lb-product-save" type="submit">Save product</button>
+                    <button id="lb-product-cancel" type="button" class="lb-secondary" hidden>Cancel edit</button>
+                </div>
+            </form>
+        </div>
+        <div class="lb-panel" style="margin-top:14px">
+            <h2>Local product catalog</h2>
+            <div class="lb-catalog-list" id="lb-catalog-list"></div>
+        </div>
+    </section>
+
+    <section class="lb-view" data-panel="history">
+        <div class="lb-panel">
+            <h2>Recent bills for this location</h2>
+            <div class="lb-history-list" id="lb-history-list"></div>
+            <div class="lb-receipt" id="lb-history-receipt"></div>
+        </div>
+    </section>
+
+    <section class="lb-view" data-panel="managerAccess">
+        <div class="lb-panel">
+            <h2>Create a franchise manager login</h2>
+            <p class="lb-muted">Create each account here and assign its shop. The manager gets a password setup email; email verification is required before accessing franchise data.</p>
+            <form class="lb-product-form" id="lb-manager-form">
+                <label>Manager name
+                    <input id="lb-manager-name" type="text" maxlength="100" autocomplete="name" required>
+                </label>
+                <label>Manager email
+                    <input id="lb-manager-email" type="email" maxlength="254" autocomplete="email" required>
+                </label>
+                <label class="lb-form-wide">Assigned franchise
+                    <select id="lb-manager-location" required>
+                        <option value="">Select an active location</option>
+                    </select>
+                </label>
+                <div class="lb-product-form-actions lb-form-wide">
+                    <button id="lb-manager-create" type="submit">Create manager login</button>
+                </div>
+            </form>
+        </div>
+        <div class="lb-panel" style="margin-top:14px">
+            <h2>Manager accounts</h2>
+            <div class="lb-manager-list" id="lb-franchise-managers"></div>
+            <p class="lb-muted">Share the <a href="/franchise-manager.html" target="_blank" rel="noopener noreferrer">separate franchise manager sign-in page</a> with managers.</p>
+        </div>
+    </section>
+</div>
+
+<dialog class="lb-location-dialog" id="lb-location-dialog">
+    <form id="lb-location-form" method="dialog">
+        <h2>Add location</h2>
+        <label>Location name
+            <input id="lb-location-name" type="text" maxlength="100" placeholder="Office or outlet name" required>
+        </label>
+        <div class="lb-product-form-actions">
+            <button type="submit">Save location</button>
+            <button type="button" class="lb-secondary" id="lb-location-cancel">Cancel</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="local-business.js?v=20261229-franchise-v2"></script>

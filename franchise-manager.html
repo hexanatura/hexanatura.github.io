@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#174d35">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Franchise Manager | Natura Honey</title>
+    <style>
+        :root { color-scheme: light; font-family: Arial, sans-serif; color: #172033; background: #f4f7f5; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top left, #e5f2e8 0, #f4f7f5 34rem); }
+        button, input, select, textarea { font: inherit; }
+        button { min-height: 42px; border: 0; border-radius: 10px; padding: 9px 14px; background: #17613d; color: white; font-weight: 700; cursor: pointer; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        input, select, textarea { width: 100%; min-height: 42px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 11px; background: white; color: #172033; }
+        label { display: grid; gap: 5px; font-size: .88rem; font-weight: 700; }
+        .shell { width: min(1120px, 100%); margin: 0 auto; padding: 22px 18px 34px; }
+        .top, .row, .actions, .tabs { display: flex; align-items: center; gap: 10px; }
+        .top, .row { justify-content: space-between; }
+        .top { margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 1.5rem; }
+        h2 { margin: 0 0 12px; font-size: 1.08rem; }
+        .muted { color: #64748b; font-size: .9rem; }
+        .card { padding: 18px; border: 1px solid #dbe3ec; border-radius: 16px; background: white; box-shadow: 0 8px 26px rgba(15, 23, 42, .05); }
+        .stack { display: grid; gap: 12px; }
+        .auth-layout { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 22px; align-items: center; }
+        .auth-card { display: grid; gap: 15px; }
+        .auth-heading { margin: 0; }
+        .auth-form { display: grid; gap: 12px; }
+        .auth-submit { width: 100%; }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: #17613d; color: white; }
+        .brand-mark svg { width: 25px; height: 25px; }
+        .auth-title { display: flex; align-items: center; gap: 10px; margin: 0; }
+        .auth-title-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #e5f2e8; color: #17613d; }
+        .auth-title-icon svg, .tabs svg, .stock-icon { width: 20px; height: 20px; }
+        .auth-pitch { padding: 24px; border-radius: 18px; background: #174d35; color: white; }
+        .auth-pitch h2 { font-size: 1.35rem; line-height: 1.3; }
+        .auth-pitch p { color: #d7eadc; line-height: 1.6; }
+        .auth-pitch ul { display: grid; gap: 10px; padding-left: 20px; color: #eef7ef; }
+        .layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(290px, .8fr); gap: 14px; align-items: start; }
+        .notice { display: none; padding: 11px 13px; margin-bottom: 14px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; }
+        .notice[data-kind] { display: block; }
+        .notice[data-kind="error"] { background: #fef2f2; color: #b91c1c; }
+        .notice[data-kind="success"] { background: #f0fdf4; color: #166534; }
+        .tabs { overflow-x: auto; margin-bottom: 14px; border-bottom: 1px solid #dbe3ec; }
+        .tabs button { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; background: transparent; color: #475569; }
+        .tabs button[aria-selected="true"] { background: #dcfce7; color: #166534; }
+        .panel { display: none; }
+        .panel.is-active { display: block; }
+        .product-search { margin: 0 0 12px; }
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+        .product { display: grid; gap: 5px; text-align: left; padding: 0; overflow: hidden; color: #172033; background: white; border: 1px solid #e2e8f0; transition: transform .15s, border-color .15s; }
+        .product:hover:not(:disabled) { transform: translateY(-2px); border-color: #86c79d; }
+        .product img, .photo-placeholder { width: 100%; height: 104px; object-fit: cover; background: #f1f5f9; }
+        .photo-placeholder { display: grid; place-items: center; font-size: 1.8rem; }
+        .product span, .product strong { margin: 0 9px; }
+        .product span:last-child { margin-bottom: 9px; }
+        .product .price { color: #166534; font-weight: 800; }
+        .cart-line, .history-line, .stock-line, .movement-line { padding: 10px 0; border-bottom: 1px solid #edf2f7; }
+        .cart-line, .stock-line, .movement-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .cart-actions { display: flex; align-items: center; gap: 5px; }
+        .small, .secondary { min-height: 34px; padding: 5px 10px; background: #e2e8f0; color: #172033; }
+        .danger { background: #fee2e2; color: #991b1b; }
+        .cart-fields { display: grid; gap: 9px; margin: 12px 0; }
+        .stock-line { align-items: end; flex-wrap: wrap; }
+        .stock-line > div:first-child { flex: 1 1 150px; }
+        .stock-actions { display: flex; gap: 8px; }
+        .stock-actions button { min-height: 38px; }
+        .stock-actions svg { width: 17px; height: 17px; margin-right: 5px; vertical-align: -4px; }
+        .optional-fields { margin: 10px 0; color: #17613d; font-size: .9rem; }
+        .optional-fields summary { cursor: pointer; font-weight: 700; }
+        .optional-fields .stack { margin-top: 10px; }
+        .total { display: flex; justify-content: space-between; margin: 14px 0; font-size: 1.1rem; font-weight: 800; }
+        .empty { padding: 18px 8px; text-align: center; color: #64748b; }
+        .receipt { margin-top: 12px; padding: 12px; border-radius: 11px; background: #f0fdf4; }
+        .receipt p { margin: 5px 0; }
+        .link-button { padding: 0; min-height: 0; background: none; color: #17613d; text-decoration: underline; }
+        .mobile-cart-bar { display: none; }
+        .stock-dialog { width: min(420px, calc(100vw - 28px)); border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 20px 70px rgba(15, 23, 42, .25); }
+        .stock-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+        .stock-dialog form { display: grid; gap: 12px; }
+        @media (max-width: 720px) {
+            .shell { padding: 12px 12px 100px; }
+            .layout { grid-template-columns: 1fr; }
+            .auth-layout { grid-template-columns: 1fr; gap: 12px; }
+            .auth-pitch { padding: 12px 15px; }
+            .auth-pitch h2 { margin-bottom: 4px; font-size: 1rem; }
+            .auth-pitch p { margin: 0; font-size: .83rem; }
+            .auth-pitch ul, .top .actions a { display: none; }
+            .top { align-items: flex-start; }
+            .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .product img, .photo-placeholder { height: 90px; }
+            .mobile-cart-bar:not([hidden]) { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #dbe3ec; background: rgba(255,255,255,.97); box-shadow: 0 -5px 18px rgba(15,23,42,.08); }
+            .mobile-cart-bar span { display: block; color: #64748b; font-size: .82rem; }
+            .mobile-cart-bar strong { display: block; color: #172033; font-size: 1.05rem; }
+            .stock-line { align-items: center; }
+            .stock-actions { width: 100%; }
+            .stock-actions button { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <header class="top">
+        <div>
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M12 2.8 19.8 7v9L12 20.2 4.2 16V7L12 2.8Z"></path>
+                        <path d="M8.2 9.1h7.6M8.2 12h7.6M9.6 14.9h4.8"></path>
+                    </svg>
+                </span>
+                <div>
+                    <h1>Natura Franchise</h1>
+                    <div class="muted" id="accountLabel">Sign in to your assigned franchise.</div>
+                </div>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="button" class="secondary" id="signOutButton" hidden>Sign out</button>
+            <a class="muted" href="/">Natura Honey website</a>
+        </div>
+    </header>
+    <div class="notice" id="notice" role="status" aria-live="polite"></div>
+
+    <section id="authSection" class="auth-layout">
+        <div class="card auth-card">
+            <form class="auth-form" id="signInForm">
+                <h2 class="auth-title">
+                    <span class="auth-title-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M5 8h14l-1.2 12H6.2L5 8Z"></path>
+                            <path d="M9 9V6a3 3 0 0 1 6 0v3"></path>
+                        </svg>
+                    </span>
+                    Welcome back
+                </h2>
+                <label>Email
+                    <input id="signInEmail" type="email" autocomplete="username" placeholder="you@company.com" required>
+                </label>
+                <label>Password
+                    <input id="signInPassword" type="password" autocomplete="current-password" placeholder="Your password" required>
+                </label>
+                <button class="auth-submit" type="submit">
+                    Sign in
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M13 6l6 6-6 6"></path>
+                    </svg>
+                </button>
+                <button type="button" class="link-button" id="resetPassword">Forgot password?</button>
+            </form>
+        </div>
+        <aside class="auth-pitch">
+            <h2>Your shop, in sync.</h2>
+            <p>Fast sales and live stock updates, only for the franchise assigned to your account.</p>
+            <ul>
+                <li>Tap products to build a bill</li>
+                <li>See stock update across devices</li>
+                <li>Review your shop’s sales</li>
+            </ul>
+        </aside>
+    </section>
+
+    <section id="verificationSection" class="card stack" hidden>
+        <h2>Check your email</h2>
+        <p class="muted">Your account is set up. Verify your email before opening your assigned shop.</p>
+        <div class="actions">
+            <button type="button" id="refreshVerification">Continue</button>
+            <button type="button" class="secondary" id="resendVerification">Send verification email</button>
+        </div>
+    </section>
+
+    <section id="pendingSection" class="card stack" hidden>
+        <h2 id="accessHeading">No shop access assigned</h2>
+        <p class="muted" id="accessMessage">Ask the Natura owner to create your manager login and assign your shop.</p>
+    </section>
+
+    <section id="businessSection" hidden>
+        <div class="tabs" role="tablist" aria-label="Franchise operations">
+            <button type="button" role="tab" data-view="billing" aria-selected="true">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1.2 12H6.2L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></svg>
+                Sell
+            </button>
+            <button type="button" role="tab" data-view="stock" aria-selected="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 7 9-4 9 4-9 4-9-4Z"></path><path d="M3 7v10l9 4 9-4V7M12 11v10"></path></svg>
+                Stock
+            </button>
+            <button type="button" role="tab" data-view="history" aria-selected="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                History
+            </button>
+        </div>
+        <section class="panel is-active" data-panel="billing">
+            <div class="layout">
+                <div class="card">
+                    <h2>Choose products</h2>
+                    <input class="product-search" id="productSearch" type="search" placeholder="Search products…" aria-label="Search products">
+                    <div class="product-grid" id="productGrid"></div>
+                </div>
+                <div class="card" id="cartPanel">
+                    <div class="row"><h2>Current bill</h2><span class="muted" id="cartItemCount">0 items</span></div>
+                    <div id="cart"></div>
+                    <div class="cart-fields">
+                        <label>Payment method
+                            <select id="paymentMethod">
+                                <option value="cash">Cash</option><option value="upi">UPI</option>
+                                <option value="card">Card</option><option value="other">Other</option>
+                            </select>
+                        </label>
+                    </div>
+                    <details class="optional-fields">
+                        <summary>Add customer or note (optional)</summary>
+                        <div class="stack">
+                            <label>Customer or hotel name <input id="customerName" maxlength="120"></label>
+                            <label>Notes <textarea id="saleNotes" maxlength="500"></textarea></label>
+                        </div>
+                    </details>
+                    <div class="total"><span>Total</span><span id="billTotal">₹0.00</span></div>
+                    <button id="finishSale" type="button" disabled>Finish bill</button>
+                    <button id="checkSaleStatus" class="secondary" type="button" hidden>Check saved status</button>
+                    <div id="receipt" class="receipt" hidden></div>
+                </div>
+            </div>
+        </section>
+        <section class="panel" data-panel="stock">
+            <div class="card">
+                <h2>Assigned shop stock</h2>
+                <p class="muted">Counts and receipts apply only to your assigned shop. Product names and prices are controlled centrally.</p>
+                <div id="stockList"></div>
+                <h2 style="margin-top:18px">Recent stock movements</h2>
+                <div id="movementList"></div>
+            </div>
+        </section>
+        <section class="panel" data-panel="history">
+            <div class="card">
+                <h2>Your shop’s recent sales</h2>
+                <div id="salesHistory"></div>
+            </div>
+        </section>
+    </section>
+    <div class="mobile-cart-bar" id="mobileCartBar" hidden>
+        <div><span id="mobileCartItemCount">0 items</span><strong id="mobileBillTotal">₹0.00</strong></div>
+        <button type="button" id="reviewBillButton">Review bill</button>
+    </div>
+</main>
+<dialog class="stock-dialog" id="stockDialog">
+    <form id="stockDialogForm">
+        <h2 id="stockDialogTitle">Update stock</h2>
+        <p class="muted" id="stockDialogProduct"></p>
+        <label id="stockQuantityLabel">Quantity
+            <input id="stockQuantity" type="number" min="0" step="1" required>
+        </label>
+        <div class="actions">
+            <button type="submit" id="saveStockButton">Save update</button>
+            <button type="button" class="secondary" id="cancelStockButton">Cancel</button>
+        </div>
+    </form>
+</dialog>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyDuF6bdqprddsE871GuOablXPYqXI_HJxc",
+        authDomain: "hexahoney-96aed.firebaseapp.com",
+        projectId: "hexahoney-96aed",
+        storageBucket: "hexahoney-96aed.firebasestorage.app",
+        messagingSenderId: "700458850837",
+        appId: "1:700458850837:web:0eb4fca98a5f4acc2d0c1c",
+        measurementId: "G-MQGKK9709H"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+</script>
+<script src="franchise-manager.js?v=20261229-franchise-v2"></script>
+</body>
+</html>
