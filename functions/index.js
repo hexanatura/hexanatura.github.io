@@ -9,8 +9,17 @@ const { getStorage } = require("firebase-admin/storage");
 const { getMessaging } = require("firebase-admin/messaging");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
-const { completeLocalSale, recordLocalStockMovement } = require("./localBusiness");
+const {
+  completeLocalSale,
+  initializeLocationProductCatalog,
+  recordDailyStockSnapshot,
+  recordLocalStockMovement
+} = require("./localBusiness");
 const { requireFranchiseLocationAccess } = require("./franchiseAuthorization");
+const {
+  assertManagerEmailAvailable,
+  removeFranchiseManagerProfile
+} = require("./franchiseManagerAccounts");
 
 setGlobalOptions({ region: "asia-south1" });
 initializeApp();
@@ -304,6 +313,54 @@ exports.recordLocalStockMovement = onCall(async (request) => {
     data: request.data || {}
   });
 });
+
+exports.initializeFranchiseCatalog = onCall({ invoker: "public" }, async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in before initializing the shop catalog.");
+  const locationId = request.data?.locationId;
+  const isAdmin = await isCareerAdmin(uid);
+  await requireFranchiseLocationAccess({
+    db: getFirestore(),
+    uid,
+    locationId,
+    isAdmin
+  });
+  return initializeLocationProductCatalog({ db: getFirestore(), locationId, uid });
+});
+
+async function captureDailyFranchiseStock(period, event) {
+  const scheduledAt = event?.scheduleTime ? new Date(event.scheduleTime) : new Date();
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(scheduledAt);
+  const db = getFirestore();
+  const locations = await db.collection("localLocations").where("active", "==", true).get();
+  for (const location of locations.docs) {
+    await recordDailyStockSnapshot({
+      db,
+      locationId: location.id,
+      date,
+      period,
+      scheduledAt
+    });
+  }
+  console.info(`Recorded ${period} stock snapshots for ${locations.size} active locations on ${date}.`);
+}
+
+exports.captureFranchiseStockOpening = require("firebase-functions/v2").scheduler.onSchedule({
+  schedule: "0 0 * * *",
+  region: "asia-south1",
+  timeZone: "Asia/Kolkata"
+}, event => captureDailyFranchiseStock("opening", event));
+
+exports.captureFranchiseStockClosing = require("firebase-functions/v2").scheduler.onSchedule({
+  schedule: "59 23 * * *",
+  region: "asia-south1",
+  timeZone: "Asia/Kolkata"
+}, event => captureDailyFranchiseStock("closing", event));
 
 exports.onManagerWebsiteOrderCreated = onDocumentCreated(
   { document: "orders/{id}", region: "asia-south1", retry: true },
@@ -2400,7 +2457,9 @@ exports.getFranchiseManagerAccess = onCall(async (request) => {
   if (!request.auth?.uid) {
     throw new HttpsError("unauthenticated", "Sign in to continue.");
   }
-  if (await isCareerAdmin(request.auth.uid)) return { role: "admin", status: "admin" };
+  if (await isCareerAdmin(request.auth.uid)) {
+    return { role: "admin", status: "active" };
+  }
 
   const managerSnapshot = await getFirestore()
     .collection("franchiseManagers")
@@ -2441,6 +2500,7 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
   }
   const locationName = readFranchiseText(locationSnapshot.data().name, "franchise location name", 100);
   let userRecord;
+  await assertManagerEmailAvailable(db, email);
   try {
     userRecord = await getAuth().createUser({
       email,
@@ -2475,6 +2535,7 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
     await managerRef.create({
       uid: userRecord.uid,
       email: userRecord.email || email,
+      emailLowercase: email,
       displayName,
       locationId,
       locationName,
@@ -2491,6 +2552,19 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
   return { uid: userRecord.uid, email: userRecord.email || email, displayName, locationId, locationName };
 });
 
+exports.removeFranchiseManagerAccount = onCall(async (request) => {
+  await requireCareerAdmin(request);
+  const managerUid = readFranchiseText(request.data?.managerUid, "manager account", 128);
+  if (managerUid === request.auth.uid || await isCareerAdmin(managerUid)) {
+    throw new HttpsError("failed-precondition", "Administrator accounts cannot be removed as franchise managers.");
+  }
+  const manager = await removeFranchiseManagerProfile(getFirestore(), managerUid);
+  return {
+    removed: true,
+    email: manager.email || ""
+  };
+});
+
 exports.setFranchiseManagerStatus = onCall(async (request) => {
   await requireCareerAdmin(request);
   const managerUid = readFranchiseText(request.data?.managerUid, "manager account", 128);
@@ -2505,6 +2579,9 @@ exports.setFranchiseManagerStatus = onCall(async (request) => {
   const snapshot = await managerRef.get();
   if (!snapshot.exists) {
     throw new HttpsError("not-found", "This franchise manager account was not found.");
+  }
+  if (await isCareerAdmin(managerUid)) {
+    throw new HttpsError("failed-precondition", "Administrator access cannot be changed from the franchise manager list.");
   }
   await managerRef.update({
     status,

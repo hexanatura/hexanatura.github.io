@@ -61,6 +61,7 @@
             this.functions = window.careerFunctions;
             this.storage = firebase.storage();
             this.user = firebase.auth().currentUser;
+            this.allLocations = [];
             this.locations = [];
             this.products = [];
             this.franchiseManagers = [];
@@ -77,6 +78,8 @@
             this.pendingSaleRetryAllowed = false;
             this.saleRequestInFlight = false;
             this.statusRequestInFlight = false;
+            this.managerCreationInFlight = false;
+            this.locationCreationInFlight = false;
             this.pendingStockMovements = new Map();
             this.unsubscribers = [];
             this.bind();
@@ -94,11 +97,19 @@
                 this.setLocation(event.target.value);
             });
             document.getElementById("lb-add-location").addEventListener("click", () => {
+                const error = document.getElementById("lb-location-error");
+                error.hidden = true;
+                error.textContent = "";
                 document.getElementById("lb-location-dialog").showModal();
                 document.getElementById("lb-location-name").focus();
             });
             document.getElementById("lb-location-cancel").addEventListener("click", () => {
                 document.getElementById("lb-location-dialog").close();
+            });
+            document.getElementById("lb-location-name").addEventListener("input", () => {
+                const error = document.getElementById("lb-location-error");
+                error.hidden = true;
+                error.textContent = "";
             });
             document.getElementById("lb-location-form").addEventListener("submit", event => {
                 event.preventDefault();
@@ -151,8 +162,10 @@
             document.getElementById("lb-franchise-managers").addEventListener("click", event => {
                 const statusButton = event.target.closest("[data-manager-status]");
                 const resetButton = event.target.closest("[data-manager-reset]");
-                if (statusButton) this.setManagerStatus(statusButton.dataset.managerUid, statusButton.dataset.managerStatus);
-                else if (resetButton) this.sendManagerSetupEmail(resetButton.dataset.managerReset);
+                const removeButton = event.target.closest("[data-manager-remove]");
+                if (statusButton) this.setManagerStatus(statusButton.dataset.managerUid, statusButton.dataset.managerStatus, statusButton);
+                else if (resetButton) this.sendManagerSetupEmail(resetButton.dataset.managerReset, true, resetButton);
+                else if (removeButton) this.removeManagerAccount(removeButton.dataset.managerRemove, removeButton);
             });
             this.onOnline = () => this.updateConnectionStatus();
             this.onOffline = () => this.updateConnectionStatus();
@@ -180,10 +193,11 @@
 
         listenForLocations() {
             this.addListener(this.db.collection("localLocations").onSnapshot(snapshot => {
-                this.locations = snapshot.docs
+                this.allLocations = snapshot.docs
                     .map(doc => ({ id: doc.id, ...doc.data() }))
-                    .filter(location => location.active !== false)
                     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+                this.locations = this.allLocations
+                    .filter(location => location.active !== false);
                 this.renderLocationOptions();
                 const selectedExists = this.locations.some(location => location.id === this.selectedLocationId);
                 if (!selectedExists) {
@@ -220,27 +234,61 @@
             if (!managersContainer) return;
             managersContainer.replaceChildren();
 
+            const createButton = document.getElementById("lb-manager-create");
+            if (createButton && !this.managerCreationInFlight) {
+                createButton.disabled = this.locations.length === 0;
+            }
+            const locationHelp = document.getElementById("lb-manager-location-help");
+            if (locationHelp) locationHelp.hidden = this.locations.length > 0;
+
             if (!this.franchiseManagers.length) {
                 managersContainer.append(element("div", "lb-empty", "No manager logins have been created yet."));
                 return;
             }
+            const emailCounts = new Map();
             this.franchiseManagers.forEach(manager => {
-                const row = element("div", "lb-catalog-card");
-                const details = element("div");
+                const email = String(manager.emailLowercase || manager.email || "").trim().toLowerCase();
+                if (email) emailCounts.set(email, (emailCounts.get(email) || 0) + 1);
+            });
+            this.franchiseManagers.forEach(manager => {
+                const row = element("article", "lb-manager-card");
+                const details = element("div", "lb-manager-details");
+                const email = String(manager.emailLowercase || manager.email || "").trim().toLowerCase();
+                const status = String(manager.status || "unknown").toLowerCase();
                 details.append(
                     element("h3", "", manager.displayName || "Franchise manager"),
-                    element("p", "", `${manager.email || "No email"} · ${manager.locationName || manager.locationId || "No location"} · ${manager.status}`)
+                    element("p", "lb-manager-meta", `${email || "No email"} · ${manager.locationName || manager.locationId || "No location"}`)
                 );
-                const toggle = element("button", manager.status === "active" ? "lb-danger" : "lb-secondary",
-                    manager.status === "active" ? "Disable access" : "Enable access");
+                const statusBadge = element("span", "lb-manager-status", status);
+                statusBadge.dataset.status = status;
+                details.append(statusBadge);
+                if (emailCounts.get(email) > 1) {
+                    details.append(element(
+                        "p",
+                        "lb-duplicate-warning",
+                        `Duplicate profile: ${emailCounts.get(email)} records use this email. Remove the obsolete entry.`
+                    ));
+                    details.append(element("p", "lb-manager-id", `Record ending ${manager.id.slice(-6)}`));
+                }
+
+                const actions = element("div", "lb-manager-actions");
+                const active = status === "active";
+                const toggle = element("button", active ? "lb-secondary" : "lb-primary",
+                    active ? "Disable access" : "Enable access");
                 toggle.type = "button";
                 toggle.dataset.managerUid = manager.id;
-                toggle.dataset.managerStatus = manager.status === "active" ? "disabled" : "active";
+                toggle.dataset.managerStatus = active ? "disabled" : "active";
                 const reset = element("button", "lb-secondary", "Send setup email");
                 reset.type = "button";
+                reset.dataset.managerUid = manager.id;
                 reset.dataset.managerReset = manager.email || "";
                 reset.disabled = !manager.email;
-                row.append(details, reset, toggle);
+                const remove = element("button", "lb-danger", "Remove access");
+                remove.type = "button";
+                remove.dataset.managerRemove = manager.id;
+                remove.dataset.managerUid = manager.id;
+                actions.append(reset, toggle, remove);
+                row.append(details, actions);
                 managersContainer.append(row);
             });
         }
@@ -257,6 +305,10 @@
                 ? selectedLocationId
                 : "";
             select.disabled = this.locations.length === 0;
+            const createButton = document.getElementById("lb-manager-create");
+            if (createButton && !this.managerCreationInFlight) {
+                createButton.disabled = this.locations.length === 0;
+            }
         }
 
         async createManager() {
@@ -270,8 +322,21 @@
                 this.showNotice("Enter the manager details and choose an active franchise.", "error");
                 return;
             }
+            if (this.managerCreationInFlight) return;
+            const existingManager = this.franchiseManagers.find(manager =>
+                String(manager.emailLowercase || manager.email || "").trim().toLowerCase() === email
+            );
+            if (existingManager) {
+                this.showNotice(
+                    "A manager profile for this email already exists. Manage its access below or remove it before creating another.",
+                    "error"
+                );
+                return;
+            }
             const button = document.getElementById("lb-manager-create");
+            this.managerCreationInFlight = true;
             button.disabled = true;
+            button.setAttribute("aria-busy", "true");
             button.textContent = "Creating manager…";
             try {
                 await this.functions.httpsCallable("createFranchiseManagerAccount")({
@@ -292,13 +357,20 @@
                 console.error("Franchise manager account creation failed.", error);
                 this.showNotice(error.message || "Could not create the manager login.", "error");
             } finally {
-                button.disabled = false;
+                this.managerCreationInFlight = false;
+                button.removeAttribute("aria-busy");
+                button.disabled = this.locations.length === 0;
                 button.textContent = "Create manager login";
             }
         }
 
-        async sendManagerSetupEmail(email, showResult = true) {
+        async sendManagerSetupEmail(email, showResult = true, button = null) {
             if (!email) throw new Error("This manager has no email address.");
+            if (button?.disabled) return false;
+            if (button) {
+                button.disabled = true;
+                button.setAttribute("aria-busy", "true");
+            }
             try {
                 await firebase.auth().sendPasswordResetEmail(email, {
                     url: new URL("/franchise-manager.html", window.location.origin).toString()
@@ -311,17 +383,57 @@
                     return false;
                 }
                 throw error;
+            } finally {
+                if (button?.isConnected) {
+                    button.disabled = false;
+                    button.removeAttribute("aria-busy");
+                }
             }
             return true;
         }
 
-        async setManagerStatus(managerUid, status) {
+        async setManagerStatus(managerUid, status, button = null) {
+            if (button?.disabled) return;
+            if (button) {
+                button.disabled = true;
+                button.setAttribute("aria-busy", "true");
+            }
             try {
                 await this.functions.httpsCallable("setFranchiseManagerStatus")({ managerUid, status });
                 this.showNotice(status === "active" ? "Franchise manager access enabled." : "Franchise manager access disabled.", "success");
             } catch (error) {
                 console.error("Franchise manager access update failed.", error);
                 this.showNotice(error.message || "Could not update franchise manager access.", "error");
+            } finally {
+                if (button?.isConnected) {
+                    button.disabled = false;
+                    button.removeAttribute("aria-busy");
+                }
+            }
+        }
+
+        async removeManagerAccount(managerUid, button) {
+            const manager = this.franchiseManagers.find(item => item.id === managerUid);
+            if (!manager || button.disabled) return;
+            const label = manager.displayName || manager.email || "this manager";
+            if (!window.confirm(
+                `Remove ${label}'s franchise access? This removes the manager profile and immediately blocks franchise access. Their Firebase sign-in account is kept and can be assigned again later.`
+            )) return;
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+            button.textContent = "Removing…";
+            try {
+                await this.functions.httpsCallable("removeFranchiseManagerAccount")({ managerUid });
+                this.showNotice("Franchise manager access removed. Their sign-in account was kept.", "success");
+            } catch (error) {
+                console.error("Franchise manager access removal failed.", error);
+                this.showNotice(error.message || "Could not remove franchise manager access.", "error");
+            } finally {
+                if (button.isConnected) {
+                    button.disabled = false;
+                    button.removeAttribute("aria-busy");
+                    button.textContent = "Remove access";
+                }
             }
         }
 
@@ -974,29 +1086,52 @@
         async addLocation() {
             const nameInput = document.getElementById("lb-location-name");
             const name = nameInput.value.trim();
-            if (!name) return;
+            if (!name || this.locationCreationInFlight) return;
+            const normalizedName = name.toLocaleLowerCase();
+            if (this.allLocations.some(location => String(location.name || "").trim().toLocaleLowerCase() === normalizedName)) {
+                const error = document.getElementById("lb-location-error");
+                error.textContent = "A location with this name already exists. Choose it from the location list or use a different name.";
+                error.hidden = false;
+                nameInput.focus();
+                return;
+            }
             const button = document.querySelector("#lb-location-form button[type='submit']");
             button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+            button.textContent = "Saving location…";
+            this.locationCreationInFlight = true;
             try {
                 const ref = this.db.collection("localLocations").doc();
                 await ref.set({
                     name,
+                    nameLowercase: normalizedName,
                     active: true,
                     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                     createdBy: this.user?.uid || ""
                 });
+                const location = { id: ref.id, name, nameLowercase: normalizedName, active: true };
+                this.allLocations.push(location);
+                this.locations.push(location);
+                this.allLocations.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+                this.locations.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
                 document.getElementById("lb-location-dialog").close();
                 nameInput.value = "";
                 this.selectedLocationId = ref.id;
                 localStorage.setItem("naturaLocalLocation", ref.id);
+                this.renderLocationOptions();
                 this.bindLocationListeners();
                 this.renderAll();
                 this.showNotice(`${name} added as a stock location.`, "success");
             } catch (error) {
                 console.error("Location could not be saved.", error);
-                this.showNotice(error.message || "Location could not be saved.", "error");
+                const inlineError = document.getElementById("lb-location-error");
+                inlineError.textContent = error.message || "Location could not be saved.";
+                inlineError.hidden = false;
             } finally {
+                this.locationCreationInFlight = false;
                 button.disabled = false;
+                button.removeAttribute("aria-busy");
+                button.textContent = "Add location";
             }
         }
 

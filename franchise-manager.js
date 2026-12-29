@@ -1,24 +1,33 @@
 (function () {
     const auth = firebase.auth();
     const db = firebase.firestore();
+    const storage = firebase.storage();
     const functions = firebase.app().functions("asia-south1");
     const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
     const state = {
         user: null,
         access: null,
         products: [],
+        shopProducts: [],
         stock: new Map(),
         sales: [],
         movements: [],
+        dailyStock: [],
         cart: new Map(),
         pendingSale: null,
         stockEdit: null,
+        removalProduct: null,
         retryAllowed: false,
         busy: false,
+        productSaving: false,
+        productDialogOpening: false,
         demoMode: false,
+        productPhotoObjectUrl: null,
+        adminLocationActivation: null,
         unsubscribe: []
     };
     let noticeTimer = null;
+    let demoProductNumber = 1;
     const demoProducts = [
         {
             id: "demo-honey-500",
@@ -116,7 +125,20 @@
         const uid = state.user.uid;
         state.unsubscribe.push(
             db.collection("franchiseManagers").doc(uid).onSnapshot(snapshot => {
-                if (snapshot.exists && snapshot.data().status === "active") {
+                const isActive = snapshot.exists && snapshot.data().status === "active";
+                if (state.access?.role === "franchiseManager" && state.access.status === "active") {
+                    if (!isActive) {
+                        stopListeners();
+                        state.access = null;
+                        byId("accessHeading").textContent = snapshot.exists ? "Access disabled" : "Access removed";
+                        byId("accessMessage").textContent = snapshot.exists
+                            ? "Your franchise access was disabled. Contact the Natura administrator."
+                            : "Your manager profile was removed. Contact the Natura administrator.";
+                        showSection("pendingSection");
+                    }
+                    return;
+                }
+                if (isActive) {
                     handleAuthState(state.user);
                 }
             }, error => {
@@ -177,7 +199,8 @@
         state.demoMode = true;
         state.user = null;
         state.access = { locationId: "demo-shop", locationName: "Sample franchise" };
-        state.products = demoProducts.map(product => ({ ...product }));
+        state.shopProducts = demoProducts.map(product => ({ ...product, source: "shop" }));
+        state.products = [...state.shopProducts];
         state.stock = new Map([
             ["demo-honey-500", { balance: 12 }],
             ["demo-honey-1kg", { balance: 7 }],
@@ -243,11 +266,15 @@
                 billNumber: "DEMO-102"
             }
         ];
+        state.dailyStock = [];
+        state.removalProduct = null;
         state.cart = new Map();
         state.pendingSale = null;
         state.stockEdit = null;
+        state.removalProduct = null;
         state.retryAllowed = false;
         state.busy = false;
+        state.productSaving = false;
         byId("accountLabel").textContent = "Sample franchise · Demo preview";
         byId("signOutButton").hidden = true;
         byId("exitDemoButton").hidden = false;
@@ -267,6 +294,8 @@
 
     function exitDemoPreview() {
         if (byId("stockDialog").open) byId("stockDialog").close();
+        if (byId("productDialog").open) byId("productDialog").close();
+        if (byId("removeProductDialog").open) byId("removeProductDialog").close();
         state.demoMode = false;
         byId("demoBanner").hidden = true;
         byId("exitDemoButton").hidden = true;
@@ -279,16 +308,22 @@
         state.demoMode = false;
         byId("demoBanner").hidden = true;
         byId("exitDemoButton").hidden = true;
+        byId("adminLocationBar").hidden = true;
         state.user = user;
         state.access = null;
         state.products = [];
+        state.shopProducts = [];
         state.stock = new Map();
         state.sales = [];
         state.movements = [];
+        state.dailyStock = [];
         state.cart = new Map();
         state.pendingSale = null;
+        state.stockEdit = null;
+        state.removalProduct = null;
         state.retryAllowed = false;
         state.busy = false;
+        state.productSaving = false;
         hideReceipt();
         byId("notice").removeAttribute("data-kind");
         byId("signOutButton").hidden = !user;
@@ -305,15 +340,25 @@
             const result = await functions.httpsCallable("getFranchiseManagerAccess")();
             const access = result.data || {};
             if (access.role === "admin") {
-                window.location.replace("/dashboard.html");
+                state.access = { ...access, locationId: "", locationName: "", locations: [] };
+                byId("accountLabel").textContent = "Owner · all locations";
+                byId("adminLocationBar").hidden = false;
+                showSection("businessSection");
+                startBusinessListeners();
+                renderAll();
                 return;
             }
             if (access.status === "active" && access.locationId) {
                 state.access = access;
+                byId("adminLocationBar").hidden = true;
+                await functions.httpsCallable("initializeFranchiseCatalog")({
+                    locationId: access.locationId
+                });
                 byId("accountLabel").textContent = `${access.locationName || "Assigned franchise"} · Franchise manager`;
                 showSection("businessSection");
                 restorePendingSale();
                 startBusinessListeners();
+                watchAccessStatus();
                 renderAll();
                 return;
             }
@@ -324,8 +369,8 @@
                 watchAccessStatus();
                 return;
             }
-            byId("accessHeading").textContent = "No shop access assigned";
-            byId("accessMessage").textContent = "Ask the Natura owner to create your manager account and assign your franchise.";
+            byId("accessHeading").textContent = "Access not approved";
+            byId("accessMessage").textContent = "The owner has not approved and assigned this account in the dashboard. Contact the Natura owner.";
             showSection("pendingSection");
             watchAccessStatus();
         } catch (error) {
@@ -337,46 +382,226 @@
         }
     }
 
+    async function activateAdminLocation(location) {
+        if (state.adminLocationActivation) {
+            await state.adminLocationActivation;
+            if (state.access?.locationId === location.id) return true;
+        }
+
+        const activation = (async () => {
+            if (state.pendingSale || state.cart.size) {
+                byId("adminLocationSelect").value = state.access.locationId || "";
+                showNotice("Finish or clear the current bill before switching locations.", "error");
+                return false;
+            }
+            const uid = state.user.uid;
+            state.access = {
+                ...state.access,
+                locationId: location.id,
+                locationName: location.name || "Unnamed location"
+            };
+            localStorage.setItem("naturaFranchiseAdminLocation", location.id);
+            state.products = [];
+            state.shopProducts = [];
+            state.stock = new Map();
+            state.sales = [];
+            state.movements = [];
+            state.dailyStock = [];
+            state.cart = new Map();
+            hideReceipt();
+            stopListeners();
+            renderAll();
+
+            try {
+                await functions.httpsCallable("initializeFranchiseCatalog")({
+                    locationId: location.id
+                });
+                if (state.user?.uid !== uid || state.access?.role !== "admin" ||
+                    state.access.locationId !== location.id) return false;
+                restorePendingSale();
+                startBusinessListeners();
+                renderAll();
+                return true;
+            } catch (error) {
+                console.error("Could not initialize the selected location catalog.", error);
+                showNotice(error.message || "Could not load the selected location.", "error");
+                if (state.user?.uid === uid && state.access?.role === "admin") {
+                    startBusinessListeners();
+                    return true;
+                }
+                return false;
+            }
+        })();
+        state.adminLocationActivation = activation;
+        try {
+            return await activation;
+        } finally {
+            if (state.adminLocationActivation === activation) {
+                state.adminLocationActivation = null;
+            }
+        }
+    }
+
+    async function ensureMainOfficeLocation() {
+        const snapshot = await db.collection("localLocations").get();
+        const matches = snapshot.docs
+            .map(doc => ({
+                id: doc.id,
+                ref: doc.ref,
+                name: doc.data().name,
+                active: doc.data().active
+            }))
+            .filter(location =>
+                String(location.name || "").trim().toLowerCase() === "main office"
+            );
+        const existing = matches.find(location => location.active !== false) || matches[0];
+        if (existing) {
+            if (existing.active === false) {
+                await existing.ref.update({
+                    active: true,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            }
+            return { id: existing.id, name: existing.name };
+        }
+
+        const locationRef = db.collection("localLocations").doc("main-office");
+        const reservedLocation = await locationRef.get();
+        if (reservedLocation.exists &&
+            String(reservedLocation.data().name || "").trim().toLowerCase() !== "main office") {
+            throw new Error("The reserved Main Office location ID is already in use.");
+        }
+        await locationRef.set({
+            name: "Main Office",
+            active: true,
+            createdBy: state.user.uid,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        return { id: locationRef.id, name: "Main Office" };
+    }
+
+    async function createMainOfficeLocation() {
+        if (state.access?.role !== "admin" || !state.user) return null;
+        const button = byId("createMainOfficeButton");
+        button.disabled = true;
+        button.textContent = "Setting up…";
+        try {
+            const location = await ensureMainOfficeLocation();
+            showNotice("Main Office is ready. You can now add products and manage its stock.", "success");
+            return location;
+        } catch (error) {
+            console.error("Could not set up the Main Office location.", error);
+            showNotice(error.message || "Could not set up Main Office. Please try again.", "error");
+            return null;
+        } finally {
+            button.disabled = false;
+            button.textContent = "Set up Main Office";
+        }
+    }
+
     function startBusinessListeners() {
         const locationId = state.access.locationId;
-        state.unsubscribe.push(
-            db.collection("franchiseManagers").doc(state.user.uid).onSnapshot(snapshot => {
-                if (!snapshot.exists || snapshot.data().status !== "active") {
+        if (state.access.role === "admin") {
+            state.unsubscribe.push(
+                db.collection("localLocations").onSnapshot(snapshot => {
+                    const locations = snapshot.docs
+                        .map(doc => ({ id: doc.id, ...doc.data() }))
+                        .filter(location => location.active !== false)
+                        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+                    state.access.locations = locations;
+                    const select = byId("adminLocationSelect");
+                    select.replaceChildren();
+                    const hasMainOffice = locations.some(location =>
+                        String(location.name || "").trim().toLowerCase() === "main office");
+                    byId("createMainOfficeButton").hidden = hasMainOffice;
+
+                    if (!locations.length) {
+                        select.add(new Option("No active locations", ""));
+                        select.disabled = true;
+                        byId("adminLocationEmpty").hidden = false;
+                        state.access.locationId = "";
+                        state.access.locationName = "";
+                        state.products = [];
+                        state.shopProducts = [];
+                        state.stock = new Map();
+                        state.sales = [];
+                        state.movements = [];
+                        state.dailyStock = [];
+                        if (!state.pendingSale) state.cart = new Map();
+                        byId("accountLabel").textContent = "Owner · all locations";
+                        renderAll();
+                        return;
+                    }
+
+                    select.disabled = false;
+                    byId("adminLocationEmpty").hidden = true;
+                    locations.forEach(location => {
+                        select.add(new Option(location.name || "Unnamed location", location.id));
+                    });
+                    const savedLocationId = localStorage.getItem("naturaFranchiseAdminLocation");
+                    const selected = locations.find(location => location.id === state.access.locationId) ||
+                        locations.find(location => location.id === savedLocationId) ||
+                        locations.find(location => String(location.name || "").trim().toLowerCase() === "main office") ||
+                        locations[0];
+                    select.value = selected.id;
+                    if (selected.id !== state.access.locationId) {
+                        void activateAdminLocation(selected);
+                    }
+                }, error => showNotice("Could not load active locations: " + error.message, "error"))
+            );
+        }
+        if (!locationId) return;
+        if (state.access.role !== "admin") {
+            state.unsubscribe.push(
+                db.collection("franchiseManagers").doc(state.user.uid).onSnapshot(snapshot => {
+                    if (!snapshot.exists || snapshot.data().status !== "active") {
+                        stopListeners();
+                        state.access = null;
+                        byId("accessHeading").textContent = "Access disabled";
+                        byId("accessMessage").textContent = "Your franchise access is no longer active. Contact the Natura administrator.";
+                        showSection("pendingSection");
+                        return;
+                    }
+                    if (snapshot.data().locationId !== state.access.locationId) {
+                        handleAuthState(state.user);
+                    }
+                }, error => {
+                    console.error("Could not verify the current franchise assignment.", error);
                     stopListeners();
                     state.access = null;
-                    byId("accessHeading").textContent = "Access disabled";
-                    byId("accessMessage").textContent = "Your franchise access is no longer active. Contact the Natura administrator.";
+                    byId("accessHeading").textContent = "Could not verify access";
+                    byId("accessMessage").textContent = "Your franchise assignment could not be verified. Reload and sign in again.";
                     showSection("pendingSection");
-                    return;
-                }
-                if (snapshot.data().locationId !== state.access.locationId) {
-                    handleAuthState(state.user);
-                }
-            }, error => {
-                console.error("Could not verify the current franchise assignment.", error);
-                stopListeners();
-                state.access = null;
-                byId("accessHeading").textContent = "Could not verify access";
-                byId("accessMessage").textContent = "Your franchise assignment could not be verified. Reload and sign in again.";
-                showSection("pendingSection");
-            }),
+                })
+            );
+        }
+        state.unsubscribe.push(
             db.collection("localLocations").doc(locationId).onSnapshot(snapshot => {
                 if (!snapshot.exists || snapshot.data().active === false) {
                     showNotice("Your assigned franchise location is unavailable. Contact the administrator.", "error");
                     return;
                 }
-                byId("accountLabel").textContent = `${snapshot.data().name || state.access.locationName || "Assigned franchise"} · Franchise manager`;
+                const roleLabel = state.access.role === "admin" ? "Owner" : "Franchise manager";
+                byId("accountLabel").textContent = `${snapshot.data().name || state.access.locationName || "Assigned franchise"} · ${roleLabel}`;
             }, error => showNotice("Could not load your assigned franchise: " + error.message, "error")),
-            db.collection("localProducts").where("active", "==", true).onSnapshot(snapshot => {
-                state.products = snapshot.docs
-                    .map(doc => ({ id: doc.id, ...doc.data() }))
-                    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-                renderAll();
-            }, error => showNotice("Could not load the shared product catalog: " + error.message, "error")),
+            db.collection("localLocations").doc(locationId).collection("products")
+                .where("active", "==", true)
+                .onSnapshot(snapshot => {
+                    state.shopProducts = snapshot.docs
+                        .map(doc => ({ id: doc.id, ...doc.data() }));
+                    syncProducts();
+                }, error => showNotice("Could not load this shop's products: " + error.message, "error")),
             db.collection("localLocations").doc(locationId).collection("stock").onSnapshot(snapshot => {
                 state.stock = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
                 renderAll();
             }, error => showNotice("Could not load this franchise's stock: " + error.message, "error")),
+            db.collection("localLocations").doc(locationId).collection("dailyStock")
+                .orderBy("date", "desc")
+                .limit(30)
+                .onSnapshot(snapshot => {
+                    state.dailyStock = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderDailyStock();
+                }, error => showNotice("Could not load daily stock records: " + error.message, "error")),
             db.collection("localSales")
                 .where("locationId", "==", locationId)
                 .orderBy("createdAt", "desc")
@@ -395,6 +620,12 @@
                     renderMovements();
                 }, error => showNotice("Could not load this franchise's stock movements: " + error.message, "error"))
         );
+    }
+
+    function syncProducts() {
+        state.products = [...state.shopProducts]
+            .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+        renderAll();
     }
 
     function stockBalance(productId) {
@@ -443,8 +674,12 @@
     function renderProducts() {
         const grid = byId("productGrid");
         grid.replaceChildren();
+        byId("addProductButton").disabled = state.busy || state.productSaving ||
+            (!state.demoMode && !state.access?.locationId && state.access?.role !== "admin");
         if (!state.products.length) {
-            grid.append(node("div", "empty", "The shared product catalog has no active products yet."));
+            grid.append(node("div", "empty", state.access?.locationId
+                ? "This shop has no products yet. Add one to start selling."
+                : "Select an active location to view its products."));
             return;
         }
         const searchTerm = byId("productSearch").value.trim().toLocaleLowerCase();
@@ -458,18 +693,240 @@
             const button = node("button", "product");
             button.type = "button";
             button.dataset.addProduct = product.id;
-            const available = stockBalance(product.id) > 0;
-            button.append(renderProductImage(product, "product-photo"));
+            const balance = stockBalance(product.id);
+            const availability = balance === 0
+                ? { level: "empty", text: "Out of stock", cta: "Out of stock" }
+                : balance <= 3
+                    ? { level: "low", text: `Low stock · ${balance} left`, cta: "+ Add to bill" }
+                    : { level: "normal", text: `${balance} available`, cta: "+ Add to bill" };
+            const photoFrame = node("div", "product-photo-frame");
+            const stockStatus = node("span", "stock-status", availability.text);
+            stockStatus.dataset.level = availability.level;
+            photoFrame.append(renderProductImage(product, "product-photo"));
+            button.append(photoFrame);
             button.append(
                 node("strong", "", product.name || "Product"),
                 node("span", "muted", product.packSize || "Pack size not set"),
                 node("span", "price", money(product.pricePaise)),
-                node("span", "muted", `Stock here: ${stockBalance(product.id)}`),
-                node("span", "product-cta", available ? "+ Add to bill" : "Out of stock")
+                stockStatus,
+                node("span", "product-cta", availability.cta)
             );
-            button.disabled = state.busy || Boolean(state.pendingSale) || !available;
-            grid.append(button);
+            button.disabled = state.busy || Boolean(state.pendingSale) ||
+                !state.access?.locationId || balance === 0;
+            const card = node("div", "product-card");
+            const menu = node("button", "product-menu");
+            menu.type = "button";
+            menu.setAttribute("aria-label", `Remove ${product.name || "product"} from this shop`);
+            menu.title = "Product options";
+            menu.prepend(icon("M12 5h.01M12 12h.01M12 19h.01"));
+            menu.dataset.removeProduct = product.id;
+            menu.disabled = state.busy || Boolean(state.pendingSale) || state.productSaving;
+            card.append(button, menu);
+            grid.append(card);
         });
+    }
+
+    async function openProductDialog() {
+        if (state.busy || state.productSaving || state.productDialogOpening || !state.access) return;
+        state.productDialogOpening = true;
+        try {
+            if (!state.access.locationId) {
+                if (state.access.role !== "admin") return;
+                const location = await createMainOfficeLocation();
+                if (!location) return;
+                const activated = await activateAdminLocation(location);
+                if (!activated || state.access?.locationId !== location.id) return;
+            }
+            byId("productDialogForm").reset();
+            resetProductPhotoPreview();
+            byId("productDialog").showModal();
+            byId("shopProductName").focus();
+        } finally {
+            state.productDialogOpening = false;
+        }
+    }
+
+    function openRemoveProductDialog(productId) {
+        if (state.busy || state.pendingSale || state.productSaving) return;
+        const product = state.products.find(item => item.id === productId);
+        if (!product) return;
+        state.removalProduct = product;
+        byId("removeProductMessage").textContent =
+            `${product.name || "This product"} will stop appearing for new sales. Past bills and daily stock records will be kept.`;
+        byId("removeProductDialog").showModal();
+    }
+
+    async function removeProduct(event) {
+        event.preventDefault();
+        const product = state.removalProduct;
+        if (!product || !state.access || state.busy || state.pendingSale) return;
+        byId("confirmRemoveProduct").disabled = true;
+        try {
+            if (state.demoMode) {
+                state.shopProducts = state.shopProducts.filter(item => item.id !== product.id);
+                state.stock.delete(product.id);
+            } else {
+                await db.collection("localLocations")
+                    .doc(state.access.locationId)
+                    .collection("products")
+                    .doc(product.id)
+                    .update({
+                        active: false,
+                        removedBy: state.user.uid,
+                        removedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                state.shopProducts = state.shopProducts.filter(item => item.id !== product.id);
+            }
+            state.cart.delete(product.id);
+            syncProducts();
+            hideReceipt();
+            byId("removeProductDialog").close();
+            showNotice("Product removed from this shop. Past bills and daily stock records are preserved.", "success");
+        } catch (error) {
+            console.error("Could not remove the shop product.", error);
+            showNotice(error.message || "Could not remove the product. Please try again.", "error");
+        } finally {
+            byId("confirmRemoveProduct").disabled = false;
+        }
+    }
+
+    function resetProductPhotoPreview() {
+        if (state.productPhotoObjectUrl) URL.revokeObjectURL(state.productPhotoObjectUrl);
+        state.productPhotoObjectUrl = null;
+        byId("shopProductPhotoPreview").hidden = true;
+        byId("shopProductPhotoPreviewImage").removeAttribute("src");
+        byId("shopProductPhotoPreviewName").textContent = "";
+    }
+
+    function previewProductPhoto() {
+        resetProductPhotoPreview();
+        const file = byId("shopProductPhoto").files?.[0];
+        if (!file) return;
+        state.productPhotoObjectUrl = URL.createObjectURL(file);
+        byId("shopProductPhotoPreviewImage").src = state.productPhotoObjectUrl;
+        byId("shopProductPhotoPreviewName").textContent = file.name;
+        byId("shopProductPhotoPreview").hidden = false;
+    }
+
+    async function saveShopProduct(event) {
+        event.preventDefault();
+        if (!state.access?.locationId || (!state.demoMode && !state.user) ||
+            state.busy || state.productSaving) return;
+        const name = byId("shopProductName").value.trim();
+        const packSize = byId("shopProductPack").value.trim();
+        const rawPrice = byId("shopProductPrice").value.trim();
+        const price = Number(rawPrice);
+        const photo = byId("shopProductPhoto").files?.[0];
+        if (!name || !packSize || !rawPrice || !Number.isFinite(price) || price < 0 || price > 1000000) {
+            showNotice("Enter a product name, pack size, and a valid price.", "error");
+            return;
+        }
+        if ((!state.demoMode && !photo) ||
+            (photo && (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024))) {
+            showNotice("Choose a JPEG, PNG, or WebP product photo up to 5 MB.", "error");
+            return;
+        }
+
+        if (state.demoMode) {
+            const product = {
+                id: `demo-shop-product-${demoProductNumber++}`,
+                name,
+                packSize,
+                pricePaise: Math.round(price * 100),
+                photoUrl: "",
+                active: true
+            };
+            state.shopProducts.push(product);
+            state.stock.set(product.id, { balance: 0 });
+            byId("productDialog").close();
+            byId("productDialogForm").reset();
+            resetProductPhotoPreview();
+            syncProducts();
+            showNotice("Sample product added in this demo only. Set its starting stock in Update stock.", "success");
+            return;
+        }
+
+        const locationId = state.access.locationId;
+        const productRef = db.collection("localLocations").doc(locationId).collection("products").doc();
+        const extension = photo.type === "image/png" ? "png" : photo.type === "image/webp" ? "webp" : "jpg";
+        const photoPath = `franchise-products/${locationId}/${productRef.id}/photo.${extension}`;
+        const photoRef = storage.ref(photoPath);
+        let documentCreated = false;
+        let uploadStarted = false;
+        state.productSaving = true;
+        const formControls = [...byId("productDialogForm").querySelectorAll("input, button")];
+        formControls.forEach(control => { control.disabled = true; });
+        showNotice("Adding this product to your shop…", "info");
+        try {
+            await productRef.set({
+                name,
+                packSize,
+                pricePaise: Math.round(price * 100),
+                photoPath,
+                photoUrl: "",
+                active: false,
+                createdBy: state.user.uid,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            documentCreated = true;
+            uploadStarted = true;
+            await photoRef.put(photo, { contentType: photo.type });
+            const photoUrl = await photoRef.getDownloadURL();
+            await productRef.update({
+                photoUrl,
+                active: true,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            byId("productDialog").close();
+            byId("productDialogForm").reset();
+            resetProductPhotoPreview();
+            showNotice(`${name} added to this shop. Set its starting stock in Update stock.`, "success");
+        } catch (error) {
+            console.error("Could not add a shop-specific product.", error);
+            if (documentCreated) {
+                try {
+                    const savedProduct = await productRef.get({ source: "server" });
+                    if (savedProduct.exists && savedProduct.data().active === true) {
+                        byId("productDialog").close();
+                        byId("productDialogForm").reset();
+                        resetProductPhotoPreview();
+                        showNotice(`${name} was saved to this shop.`, "success");
+                        return;
+                    }
+                } catch (verificationError) {
+                    console.error("Could not verify the shop product after a failed save response.", verificationError);
+                    showNotice("Could not confirm whether the product was saved. Refresh the catalog before trying again.", "error");
+                    return;
+                }
+            }
+            let cleanupFailed = false;
+            if (uploadStarted) {
+                try {
+                    await photoRef.delete();
+                } catch (cleanupError) {
+                    if (cleanupError.code !== "storage/object-not-found") {
+                        cleanupFailed = true;
+                        console.error("Could not clean up the shop product photo upload.", cleanupError);
+                    }
+                }
+            }
+            if (documentCreated) {
+                try {
+                    await productRef.delete();
+                } catch (cleanupError) {
+                    cleanupFailed = true;
+                    console.error("Could not clean up the incomplete shop product.", cleanupError);
+                }
+            }
+            showNotice(cleanupFailed
+                ? "The product could not be completed, and cleanup also failed. Contact the Natura administrator."
+                : error.message || "Could not add this product. Please try again.", "error");
+        } finally {
+            state.productSaving = false;
+            formControls.forEach(control => { control.disabled = false; });
+        }
     }
 
     function renderCart() {
@@ -514,7 +971,8 @@
         byId("mobileCartItemCount").textContent = itemLabel;
         byId("mobileBillTotal").textContent = money(totalPaise);
         byId("mobileCartBar").hidden = itemCount === 0;
-        const saleDisabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
+        const saleDisabled = !state.cart.size || !state.access?.locationId ||
+            (!state.demoMode && !navigator.onLine) || state.busy ||
             (Boolean(state.pendingSale) && !state.retryAllowed);
         byId("finishSale").disabled = saleDisabled;
         byId("mobileSellButton").disabled = saleDisabled;
@@ -549,24 +1007,16 @@
                 node("span", "muted stock-pack", product.packSize || "Pack size not set"),
                 balanceLabel
             );
+            const actions = node("div", "stock-actions");
             const countOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "count"));
             const receiveOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "received"));
-            const actions = node("div", "stock-actions");
-            const countButton = node("button", "secondary", countOperation ? "Retry count" : "Count stock");
-            countButton.type = "button";
-            countButton.classList.add("icon-button");
-            countButton.prepend(icon("M4 12.5 9 17l11-11"));
-            countButton.dataset.stockAction = "count";
-            countButton.dataset.productId = product.id;
-            countButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
-            const receiveButton = node("button", "secondary", receiveOperation ? "Retry receipt" : "Receive stock");
-            receiveButton.type = "button";
-            receiveButton.classList.add("icon-button");
-            receiveButton.prepend(icon("M12 5v14M5 12h14"));
-            receiveButton.dataset.stockAction = "received";
-            receiveButton.dataset.productId = product.id;
-            receiveButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
-            actions.append(countButton, receiveButton);
+            const updateButton = node("button", "secondary", countOperation || receiveOperation ? "Retry saved update" : "Update stock");
+            updateButton.type = "button";
+            updateButton.classList.add("icon-button");
+            updateButton.prepend(icon("M12 5v14M5 12h14"));
+            updateButton.dataset.stockUpdate = product.id;
+            updateButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
+            actions.append(updateButton);
             row.append(renderProductImage(product, "item-photo"), detail, actions);
             container.append(row);
         });
@@ -587,27 +1037,24 @@
         return null;
     }
 
-    function openStockDialog(productId, type) {
+    function openStockDialog(productId) {
         if (state.busy) return;
-        if (!state.demoMode) {
-            const key = pendingMovementKey(productId, type);
-            if (readPendingMovement(key)) {
-                recordStock(productId, type);
-                return;
-            }
-        }
         const product = state.products.find(item => item.id === productId);
         if (!product) return;
-        state.stockEdit = { productId, type };
-        byId("stockDialogTitle").textContent = type === "count" ? "Count physical stock" : "Receive stock";
+        const countOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(productId, "count"));
+        const receiveOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(productId, "received"));
+        const pendingType = countOperation ? "count" : receiveOperation ? "received" : null;
+        if (pendingType) {
+            recordStock(productId, pendingType);
+            return;
+        }
+        state.stockEdit = { productId };
         byId("stockDialogProduct").textContent = `${product.name || "Product"} · current balance ${stockBalance(productId)}`;
-        byId("stockQuantityLabel").firstChild.textContent = type === "count" ? "Units counted" : "Units received";
-        const quantity = byId("stockQuantity");
-        quantity.min = type === "count" ? "0" : "1";
-        quantity.value = type === "count" ? String(stockBalance(productId)) : "";
-        byId("saveStockButton").textContent = type === "count" ? "Save count" : "Receive units";
+        byId("stockDialogTitle").textContent = "Update stock";
+        byId("stockQuantity").value = String(stockBalance(productId));
+        byId("stockQuantity").readOnly = false;
         byId("stockDialog").showModal();
-        quantity.focus();
+        byId("stockQuantity").focus();
     }
 
     function renderHistory() {
@@ -713,16 +1160,74 @@
         });
     }
 
+    function renderDailyStock() {
+        const container = byId("dailyStockList");
+        container.replaceChildren();
+        if (!state.dailyStock.length) {
+            container.append(node("div", "empty", "Daily records will appear after the first scheduled opening or closing snapshot."));
+            return;
+        }
+        state.dailyStock.forEach(day => {
+            const opening = day.opening || {};
+            const closing = day.closing || {};
+            const productIds = [...new Set([...Object.keys(opening), ...Object.keys(closing)])];
+            const totalUnits = items => Object.values(items).reduce((total, item) => {
+                if (!Number.isSafeInteger(item.quantity) || item.quantity < 0) return total;
+                return total + item.quantity;
+            }, 0);
+            const card = node("article", "daily-stock-card");
+            const heading = node("div", "daily-stock-heading");
+            const date = new Date(`${day.date}T00:00:00+05:30`);
+            heading.append(
+                node("strong", "", Number.isNaN(date.getTime())
+                    ? day.date
+                    : date.toLocaleDateString("en-IN", { dateStyle: "full", timeZone: "Asia/Kolkata" })),
+                node("span", "muted", `${productIds.length} product(s)`)
+            );
+            const totals = node("div", "daily-stock-totals");
+            [
+                ["Day start", opening],
+                ["Day end", closing]
+            ].forEach(([label, items]) => {
+                const total = node("div", "daily-stock-total");
+                total.append(node("span", "muted", label), node("strong", "", `${totalUnits(items)} units`));
+                totals.append(total);
+            });
+            const products = node("div", "daily-stock-products");
+            productIds
+                .map(productId => ({
+                    productId,
+                    start: opening[productId],
+                    end: closing[productId]
+                }))
+                .sort((a, b) => String(a.start?.name || a.end?.name || "").localeCompare(
+                    String(b.start?.name || b.end?.name || "")
+                ))
+                .forEach(item => {
+                    const row = node("div", "daily-stock-product");
+                    const product = item.start || item.end || {};
+                    row.append(
+                        node("span", "", `${product.name || item.productId}${product.packSize ? ` · ${product.packSize}` : ""}`),
+                        node("strong", "", `${item.start?.quantity ?? "—"} → ${item.end?.quantity ?? "—"}`)
+                    );
+                    products.append(row);
+                });
+            card.append(heading, totals, products);
+            container.append(card);
+        });
+    }
+
     function renderAll() {
         renderProducts();
         renderCart();
         renderStock();
         renderHistory();
         renderMovements();
+        renderDailyStock();
     }
 
     function addToCart(productId) {
-        if (!state.access || state.pendingSale) return;
+        if (!state.access?.locationId || state.pendingSale) return;
         const product = state.products.find(item => item.id === productId);
         if (!product) return;
         const quantity = (state.cart.get(productId) || 0) + 1;
@@ -993,7 +1498,8 @@
     async function recordStock(productId, type) {
         if (state.demoMode) {
             const quantity = Number(byId("stockQuantity").value);
-            if (!Number.isSafeInteger(quantity) || quantity < 0 || (type === "received" && quantity < 1)) {
+            if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 100000 ||
+                (type === "received" && quantity < 1)) {
                 showNotice("Enter a valid whole-number quantity.", "error");
                 return;
             }
@@ -1025,7 +1531,8 @@
                 operation = JSON.parse(saved);
             } else {
                 const quantity = Number(byId("stockQuantity").value);
-                if (!Number.isSafeInteger(quantity) || quantity < 0 || (type === "received" && quantity < 1)) {
+                if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 100000 ||
+                    (type === "received" && quantity < 1)) {
                     showNotice("Enter a valid whole-number quantity.", "error");
                     return;
                 }
@@ -1101,11 +1608,36 @@
         }));
         byId("demoPreviewButton").addEventListener("click", startDemoPreview);
         byId("exitDemoButton").addEventListener("click", exitDemoPreview);
+        byId("adminLocationSelect").addEventListener("change", event => {
+            const location = state.access?.locations?.find(item => item.id === event.target.value);
+            if (location) void activateAdminLocation(location);
+        });
+        byId("createMainOfficeButton").addEventListener("click", createMainOfficeLocation);
         byId("productGrid").addEventListener("click", event => {
+            const removeButton = event.target.closest("[data-remove-product]");
+            if (removeButton) {
+                openRemoveProductDialog(removeButton.dataset.removeProduct);
+                return;
+            }
             const button = event.target.closest("[data-add-product]");
             if (button) addToCart(button.dataset.addProduct);
         });
+        byId("addProductButton").addEventListener("click", openProductDialog);
         byId("productSearch").addEventListener("input", renderProducts);
+        byId("shopProductPhoto").addEventListener("change", previewProductPhoto);
+        byId("productDialogForm").addEventListener("submit", saveShopProduct);
+        byId("cancelShopProductButton").addEventListener("click", () => {
+            byId("productDialog").close();
+            byId("productDialogForm").reset();
+            resetProductPhotoPreview();
+        });
+        byId("productDialog").addEventListener("cancel", event => {
+            if (state.productSaving) event.preventDefault();
+        });
+        byId("productDialog").addEventListener("close", resetProductPhotoPreview);
+        byId("removeProductForm").addEventListener("submit", removeProduct);
+        byId("cancelRemoveProduct").addEventListener("click", () => byId("removeProductDialog").close());
+        byId("removeProductDialog").addEventListener("close", () => { state.removalProduct = null; });
         byId("cart").addEventListener("click", event => {
             const button = event.target.closest("[data-cart-action]");
             if (button) changeCart(button.dataset.productId, button.dataset.cartAction);
@@ -1115,17 +1647,18 @@
         byId("finishSale").addEventListener("click", finishSale);
         byId("checkSaleStatus").addEventListener("click", checkSaleStatus);
         byId("stockList").addEventListener("click", event => {
-            const button = event.target.closest("[data-stock-action]");
-            if (button) openStockDialog(button.dataset.productId, button.dataset.stockAction);
+            const button = event.target.closest("[data-stock-update]");
+            if (button) openStockDialog(button.dataset.stockUpdate);
         });
         byId("stockDialogForm").addEventListener("submit", event => {
             event.preventDefault();
-            if (state.stockEdit) recordStock(state.stockEdit.productId, state.stockEdit.type);
+            if (state.stockEdit) recordStock(state.stockEdit.productId, "count");
         });
         byId("cancelStockButton").addEventListener("click", () => {
             byId("stockDialog").close();
             state.stockEdit = null;
         });
+        byId("stockDialog").addEventListener("close", () => { state.stockEdit = null; });
         byId("mobileSellButton").addEventListener("click", finishSale);
         byId("paymentOptions").addEventListener("click", event => {
             const button = event.target.closest("[data-method]");

@@ -13,12 +13,37 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
     }
 
+    function managesLocation(locationId) {
+      return isActiveFranchiseManager() &&
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
+    }
+
     match /local-products/{productId}/{fileName} {
       allow read: if isAdmin() || isActiveFranchiseManager();
       allow create, update: if isAdmin() &&
         request.resource.size <= 5 * 1024 * 1024 &&
         request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow delete: if isAdmin();
+    }
+
+    match /franchise-products/{locationId}/{productId}/{fileName} {
+      function ownsIncompleteProduct() {
+        return managesLocation(locationId) &&
+          firestore.exists(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)) &&
+          firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.createdBy == request.auth.uid &&
+          firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.active == false &&
+          firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.photoUrl == '' &&
+          firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.photoPath ==
+            'franchise-products/' + locationId + '/' + productId + '/' + fileName;
+      }
+
+      allow read: if isAdmin() || managesLocation(locationId);
+      allow create, update: if isAdmin() ||
+        (ownsIncompleteProduct() &&
+          fileName.matches('photo[.](jpg|png|webp)') &&
+          request.resource.size <= 5 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/(jpeg|png|webp)'));
+      allow delete: if isAdmin() || ownsIncompleteProduct();
     }
 
     match /{allPaths=**} {

@@ -391,6 +391,22 @@ function loadApprovedReviews() {
         });
 }
 
+function loadApprovedReviewsWhenVisible() {
+    const reviewsSection = document.querySelector('.customers-section');
+    if (!reviewsSection || !('IntersectionObserver' in window)) {
+        loadApprovedReviews();
+        return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        loadApprovedReviews();
+        }
+    }, { rootMargin: '400px 0px' });
+    observer.observe(reviewsSection);
+}
+
 
 // Display a review in the carousel
 function displayReview(review) {
@@ -779,10 +795,9 @@ window.addToLikes = function(productId) {
 
 function initIndexPage() {
     initializeProductCards();
-    watchProductStockStatus();
     initializeProductCatalog();
     initializeBannerImages();
-    loadApprovedReviews();
+    loadApprovedReviewsWhenVisible();
 
     // No need to modify loadUserData anymore
 }

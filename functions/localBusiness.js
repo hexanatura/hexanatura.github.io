@@ -58,7 +58,11 @@ async function completeLocalSale({ db, uid, email, data }) {
   const notes = readOptionalText(data.notes, "notes", 500);
   const saleRef = db.collection("localSales").doc(saleId);
   const locationRef = db.collection("localLocations").doc(locationId);
-  const productRefs = [...quantities.keys()].map(id => db.collection("localProducts").doc(id));
+  const productRefs = [...quantities.keys()].map(id => ({
+    id,
+    shop: locationRef.collection("products").doc(id),
+    shared: db.collection("localProducts").doc(id)
+  }));
   const stockRefs = [...quantities.keys()].map(id => locationRef.collection("stock").doc(id));
 
   return db.runTransaction(async transaction => {
@@ -85,7 +89,11 @@ async function completeLocalSale({ db, uid, email, data }) {
     const productSnapshots = [];
     const stockSnapshots = [];
     for (let index = 0; index < productRefs.length; index += 1) {
-      productSnapshots.push(await transaction.get(productRefs[index]));
+      const shopProduct = await transaction.get(productRefs[index].shop);
+      const sharedProduct = await transaction.get(productRefs[index].shared);
+      productSnapshots.push(shopProduct.exists
+        ? { snapshot: shopProduct, source: "shop" }
+        : { snapshot: sharedProduct, source: "shared" });
       stockSnapshots.push(await transaction.get(stockRefs[index]));
     }
 
@@ -95,7 +103,7 @@ async function completeLocalSale({ db, uid, email, data }) {
     const movementRefs = [];
     const stockChanges = [];
     for (let index = 0; index < productRefs.length; index += 1) {
-      const productSnapshot = productSnapshots[index];
+      const { snapshot: productSnapshot, source: productSource } = productSnapshots[index];
       const stockSnapshot = stockSnapshots[index];
       const productId = productRefs[index].id;
       const product = productSnapshot.data();
@@ -125,6 +133,7 @@ async function completeLocalSale({ db, uid, email, data }) {
         name: String(product.name || ""),
         packSize: String(product.packSize || ""),
         photoUrl: String(product.photoUrl || ""),
+        productSource,
         quantity,
         unitPricePaise: product.pricePaise,
         lineTotalPaise
@@ -134,6 +143,10 @@ async function completeLocalSale({ db, uid, email, data }) {
       stockChanges.push({
         ref: stockRefs[index],
         productId,
+        productSource,
+        productName: String(product.name || ""),
+        packSize: String(product.packSize || ""),
+        photoUrl: String(product.photoUrl || ""),
         balance: nextBalance,
         quantityDelta: -quantity,
         previousBalance: balance
@@ -173,6 +186,10 @@ async function completeLocalSale({ db, uid, email, data }) {
         locationId,
         locationName: sale.locationName,
         productId: change.productId,
+        productSource: change.productSource,
+        productName: change.productName,
+        packSize: change.packSize,
+        photoUrl: change.photoUrl,
         quantityDelta: change.quantityDelta,
         previousBalance: change.previousBalance,
         newBalance: change.balance,
@@ -203,7 +220,8 @@ async function recordLocalStockMovement({ db, uid, email, data }) {
   }
 
   const locationRef = db.collection("localLocations").doc(locationId);
-  const productRef = db.collection("localProducts").doc(productId);
+  const shopProductRef = locationRef.collection("products").doc(productId);
+  const sharedProductRef = db.collection("localProducts").doc(productId);
   const stockRef = locationRef.collection("stock").doc(productId);
   const movementRef = db.collection("localStockMovements").doc(movementId);
 
@@ -224,7 +242,10 @@ async function recordLocalStockMovement({ db, uid, email, data }) {
     }
 
     const locationSnapshot = await transaction.get(locationRef);
-    const productSnapshot = await transaction.get(productRef);
+    const shopProductSnapshot = await transaction.get(shopProductRef);
+    const sharedProductSnapshot = await transaction.get(sharedProductRef);
+    const productSnapshot = shopProductSnapshot.exists ? shopProductSnapshot : sharedProductSnapshot;
+    const productSource = shopProductSnapshot.exists ? "shop" : "shared";
     const stockSnapshot = await transaction.get(stockRef);
     if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
       throw new HttpsError("failed-precondition", "This location is unavailable.");
@@ -246,7 +267,10 @@ async function recordLocalStockMovement({ db, uid, email, data }) {
       locationId,
       locationName: locationSnapshot.data().name,
       productId,
+      productSource,
       productName: productSnapshot.data().name,
+      packSize: productSnapshot.data().packSize || "",
+      photoUrl: productSnapshot.data().photoUrl || "",
       quantityDelta: newBalance - previousBalance,
       previousBalance,
       newBalance,
@@ -270,4 +294,128 @@ async function recordLocalStockMovement({ db, uid, email, data }) {
   });
 }
 
-module.exports = { completeLocalSale, recordLocalStockMovement };
+async function initializeLocationProductCatalog({ db, locationId, uid }) {
+  const validLocationId = readId(locationId, "location");
+  if (typeof uid !== "string" || !uid) {
+    throw new HttpsError("unauthenticated", "Sign in before initializing the shop catalog.");
+  }
+  const locationRef = db.collection("localLocations").doc(validLocationId);
+
+  return db.runTransaction(async transaction => {
+    const locationSnapshot = await transaction.get(locationRef);
+    if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
+      throw new HttpsError("failed-precondition", "This location is unavailable.");
+    }
+    if (locationSnapshot.data().productCatalogInitializedAt) {
+      return { alreadyInitialized: true, copiedCount: 0 };
+    }
+
+    const sharedSnapshot = await transaction.get(
+      db.collection("localProducts").where("active", "==", true)
+    );
+    const shopSnapshot = await transaction.get(locationRef.collection("products"));
+    if (sharedSnapshot.size > 200) {
+      throw new HttpsError("failed-precondition", "The starter catalog is too large to copy safely.");
+    }
+
+    const existingIds = new Set(shopSnapshot.docs.map(doc => doc.id));
+    let copiedCount = 0;
+    for (const productSnapshot of sharedSnapshot.docs) {
+      if (existingIds.has(productSnapshot.id)) continue;
+      const product = productSnapshot.data();
+      if (typeof product.name !== "string" || !product.name.trim() ||
+          typeof product.packSize !== "string" ||
+          !Number.isSafeInteger(product.pricePaise) || product.pricePaise < 0) {
+        throw new HttpsError(
+          "failed-precondition",
+          `The starter product ${productSnapshot.id} has incomplete catalog details.`
+        );
+      }
+      transaction.create(locationRef.collection("products").doc(productSnapshot.id), {
+        name: product.name.trim().slice(0, 120),
+        packSize: product.packSize.trim().slice(0, 60),
+        pricePaise: product.pricePaise,
+        photoUrl: typeof product.photoUrl === "string" ? product.photoUrl : "",
+        photoPath: typeof product.photoPath === "string" ? product.photoPath : "",
+        active: true,
+        createdBy: uid,
+        copiedFromMainOfficeProductId: productSnapshot.id,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      copiedCount += 1;
+    }
+
+    transaction.update(locationRef, {
+      productCatalogInitializedAt: FieldValue.serverTimestamp(),
+      productCatalogInitializedBy: uid
+    });
+    return { alreadyInitialized: false, copiedCount };
+  });
+}
+
+async function recordDailyStockSnapshot({ db, locationId, date, period, scheduledAt = new Date() }) {
+  const validLocationId = readId(locationId, "location");
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !["opening", "closing"].includes(period) ||
+      !(scheduledAt instanceof Date) || Number.isNaN(scheduledAt.getTime())) {
+    throw new HttpsError("invalid-argument", "Choose a valid daily stock snapshot.");
+  }
+
+  const locationRef = db.collection("localLocations").doc(validLocationId);
+  const dailyRef = locationRef.collection("dailyStock").doc(date);
+  return db.runTransaction(async transaction => {
+    const locationSnapshot = await transaction.get(locationRef);
+    if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
+      throw new HttpsError("failed-precondition", "This location is unavailable.");
+    }
+    const [productsSnapshot, stockSnapshot] = await Promise.all([
+      transaction.get(locationRef.collection("products")),
+      transaction.get(locationRef.collection("stock"))
+    ]);
+    const products = new Map(productsSnapshot.docs.map(doc => [doc.id, doc.data()]));
+    const stock = new Map(stockSnapshot.docs.map(doc => [doc.id, doc.data()]));
+    const productIds = new Set([...products.keys(), ...stock.keys()]);
+    const items = {};
+    for (const productId of productIds) {
+      const product = products.get(productId) || {};
+      const savedBalance = stock.get(productId)?.balance;
+      if (savedBalance !== undefined && (!Number.isSafeInteger(savedBalance) || savedBalance < 0)) {
+        throw new HttpsError("failed-precondition", `The stock balance for ${productId} is invalid.`);
+      }
+      const item = {
+        productId,
+        name: String(product.name || stock.get(productId)?.productName || "Product"),
+        packSize: String(product.packSize || stock.get(productId)?.packSize || ""),
+        quantity: savedBalance === undefined ? 0 : savedBalance,
+        photoUrl: String(product.photoUrl || stock.get(productId)?.photoUrl || ""),
+        active: product.active !== false
+      };
+      if (Number.isSafeInteger(product.pricePaise) && product.pricePaise >= 0) {
+        item.pricePaise = product.pricePaise;
+      }
+      items[productId] = item;
+    }
+
+    const capturedAtField = `${period}RecordedAt`;
+    const scheduledAtField = `${period}ScheduledFor`;
+    transaction.set(dailyRef, {
+      locationId: validLocationId,
+      locationName: String(locationSnapshot.data().name || ""),
+      date,
+      [period]: items,
+      [capturedAtField]: FieldValue.serverTimestamp(),
+      [scheduledAtField]: scheduledAt,
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    return { locationId: validLocationId, date, period, productCount: productIds.size };
+  });
+}
+
+module.exports = {
+  completeLocalSale,
+  initializeLocationProductCatalog,
+  recordDailyStockSnapshot,
+  recordLocalStockMovement
+};

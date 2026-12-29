@@ -9370,6 +9370,67 @@
           url('https://ik.imagekit.io/hexaanatura/Desktop%20-%201.jpg?updatedAt=1756993544883&tr=w-960,q-75,f-auto');
       }
     }
+
+    #mainContent > .banner-wrapper:nth-child(3),
+    #mainContent > #productsShowcaseShell,
+    #mainContent > .customers-section,
+    #mainContent > .our-team-section {
+      content-visibility: auto;
+    }
+
+    @media (max-width: 767px) {
+      #mainContent > .banner-wrapper:nth-child(3) {
+        contain-intrinsic-size: auto 176px;
+      }
+
+      #mainContent > #productsShowcaseShell {
+        contain-intrinsic-size: auto 997px;
+      }
+
+      #mainContent > .customers-section {
+        contain-intrinsic-size: auto 456px;
+      }
+
+      #mainContent > .our-team-section {
+        contain-intrinsic-size: auto 450px;
+      }
+    }
+
+    @media (min-width: 768px) and (max-width: 1023px) {
+      #mainContent > .banner-wrapper:nth-child(3) {
+        contain-intrinsic-size: auto 350px;
+      }
+
+      #mainContent > #productsShowcaseShell {
+        contain-intrinsic-size: auto clamp(1087px, calc(4.5vw + 1053px), 1098px);
+      }
+
+      #mainContent > .customers-section {
+        contain-intrinsic-size: auto calc(10vw + 446px);
+      }
+
+      #mainContent > .our-team-section {
+        contain-intrinsic-size: auto 460px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      #mainContent > .banner-wrapper:nth-child(3) {
+        contain-intrinsic-size: auto 500px;
+      }
+
+      #mainContent > #productsShowcaseShell {
+        contain-intrinsic-size: auto clamp(1109px, calc(50vw + 597px), 1217px);
+      }
+
+      #mainContent > .customers-section {
+        contain-intrinsic-size: auto clamp(551px, calc(11.4vw + 434px), 577px);
+      }
+
+      #mainContent > .our-team-section {
+        contain-intrinsic-size: auto clamp(411px, calc(17.7vw + 230px), 456px);
+      }
+    }
   </style>
   <link rel="stylesheet" href="shared-header.css?v=20261023-responsive-2" />
  </head>

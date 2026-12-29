@@ -4,6 +4,7 @@
         margin: 0 auto;
         padding: 18px;
         color: #172033;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     .lb-top, .lb-toolbar, .lb-actions, .lb-tabs, .lb-product-actions, .lb-bill-row {
@@ -20,10 +21,17 @@
     .lb-top-actions { display: flex; align-items: center; gap: 10px; }
     .lb-office-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: #e8f5ec; color: #17613d; font-size: .76rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
     .lb-muted { color: #64748b; font-size: 0.88rem; }
-    .lb-toolbar { margin: 18px 0 12px; }
-    .lb-toolbar label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .lb-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin: 18px 0 12px; padding: 14px; border: 1px solid #dbe3ec; border-radius: 14px; background: #fff; }
+    .lb-location-picker { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(0, 1.3fr); align-items: end; gap: 12px; min-width: 0; }
+    .lb-location-copy { display: grid; gap: 2px; min-width: 0; }
+    .lb-location-copy strong { font-size: .92rem; }
+    .lb-location-copy small { color: #64748b; font-size: .78rem; }
+    .lb-location-select { display: grid; gap: 5px; min-width: 0; font-size: .82rem; font-weight: 700; }
+    .lb-toolbar > button { min-height: 46px; }
     .lb-page select, .lb-page input, .lb-page textarea {
         min-height: 42px;
+        width: 100%;
+        min-width: 0;
         border: 1px solid #cbd5e1;
         border-radius: 10px;
         padding: 9px 11px;
@@ -35,6 +43,7 @@
     .lb-page textarea { width: 100%; min-height: 76px; resize: vertical; }
     .lb-page button {
         min-height: 42px;
+        max-width: 100%;
         border: 0;
         border-radius: 10px;
         padding: 9px 14px;
@@ -44,9 +53,19 @@
         font-weight: 700;
         cursor: pointer;
     }
+    .lb-page button:not(:disabled) { transition: background-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
     .lb-page button:disabled { opacity: .55; cursor: not-allowed; }
     .lb-page .lb-secondary { background: #e2e8f0; color: #172033; }
     .lb-page .lb-danger { background: #fee2e2; color: #991b1b; }
+    .lb-page .lb-primary { background: #15803d; color: #fff; }
+    .lb-page button:focus-visible, .lb-page select:focus-visible, .lb-page input:focus-visible, .lb-page textarea:focus-visible {
+        outline: 3px solid #86c79d;
+        outline-offset: 2px;
+    }
+    @media (hover: hover) {
+        .lb-page button:not(:disabled):hover { filter: brightness(.96); box-shadow: 0 5px 14px rgba(15, 23, 42, .12); transform: translateY(-1px); }
+        .lb-page button:not(:disabled):active { box-shadow: none; transform: translateY(0); }
+    }
     .lb-tabs { overflow-x: auto; margin: 0 0 16px; border-bottom: 1px solid #dbe3ec; }
     .lb-tabs button { white-space: nowrap; border-radius: 10px 10px 0 0; background: transparent; color: #475569; }
     .lb-tabs button[aria-selected="true"] { background: #dcfce7; color: #166534; }
@@ -103,9 +122,22 @@
     .lb-stock-action { display: grid; gap: 5px; font-size: .8rem; color: #475569; }
     .lb-stock-actions { display: grid; gap: 6px; }
     .lb-stock-actions button { min-height: 38px; padding: 6px 10px; }
-    .lb-manager-list { display: grid; gap: 10px; }
-    .lb-manager-list .lb-catalog-card { flex-wrap: wrap; }
-    .lb-manager-list .lb-catalog-card > div { min-width: 180px; }
+    .lb-manager-list { display: grid; gap: 10px; min-width: 0; }
+    .lb-manager-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; }
+    .lb-manager-form label { display: grid; gap: 6px; min-width: 0; font-size: .87rem; font-weight: 700; }
+    .lb-manager-form .lb-form-wide { grid-column: 1 / -1; }
+    .lb-manager-help { margin: -4px 0 0; color: #64748b; font-size: .82rem; }
+    .lb-manager-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; min-width: 0; padding: 14px; border: 1px solid #dbe3ec; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(15, 23, 42, .04); }
+    .lb-manager-details { min-width: 0; overflow-wrap: anywhere; }
+    .lb-manager-details h3 { margin: 0 0 3px; font-size: 1rem; }
+    .lb-manager-meta { margin: 0 0 8px; color: #64748b; font-size: .84rem; line-height: 1.45; }
+    .lb-manager-status { display: inline-flex; align-items: center; width: max-content; max-width: 100%; padding: 4px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: .72rem; font-weight: 800; text-transform: capitalize; }
+    .lb-manager-status[data-status="active"] { background: #dcfce7; color: #166534; }
+    .lb-manager-status[data-status="disabled"] { background: #fee2e2; color: #991b1b; }
+    .lb-manager-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+    .lb-manager-actions button { min-height: 44px; }
+    .lb-duplicate-warning { margin: 8px 0 0; color: #a16207; font-size: .8rem; font-weight: 600; }
+    .lb-manager-id { margin: 5px 0 0; color: #64748b; font-size: .74rem; }
     .lb-movement-list { display: grid; gap: 7px; margin-top: 10px; }
     .lb-product-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .lb-product-form .lb-form-wide { grid-column: 1 / -1; }
@@ -124,10 +156,15 @@
     .lb-movement-delta.negative { color: #b91c1c; }
     .lb-movement-delta.positive { color: #15803d; }
     .lb-movement-delta.neutral { color: #64748b; }
-    .lb-location-dialog { border: 0; border-radius: 16px; width: min(420px, calc(100vw - 28px)); padding: 20px; box-shadow: 0 20px 70px rgba(15, 23, 42, .25); }
+    .lb-location-dialog { border: 0; border-radius: 18px; width: min(480px, calc(100vw - 28px)); max-height: min(90vh, 640px); padding: clamp(18px, 4vw, 24px); box-shadow: 0 20px 70px rgba(15, 23, 42, .25); }
     .lb-location-dialog::backdrop { background: rgba(15, 23, 42, .55); }
-    .lb-location-dialog form { display: grid; gap: 12px; }
+    .lb-location-dialog form { display: grid; gap: 14px; }
     .lb-location-dialog h2 { margin: 0; }
+    .lb-location-dialog p { margin: -7px 0 0; color: #64748b; font-size: .88rem; }
+    .lb-location-dialog label { display: grid; gap: 6px; font-size: .88rem; font-weight: 700; }
+    .lb-location-dialog .lb-location-error { margin: -6px 0 0; color: #b91c1c; font-size: .82rem; }
+    .lb-location-dialog .lb-product-form-actions { justify-content: flex-end; flex-wrap: wrap; }
+    .lb-location-dialog .lb-product-form-actions button { min-width: 120px; }
     .lb-product-photo-field { display: grid; gap: 7px; grid-column: 1 / -1; }
     .lb-photo-picker { display: flex !important; align-items: center; gap: 11px !important; min-height: 68px; padding: 11px 13px; border: 1px dashed #86b99a; border-radius: 12px; background: #f7fbf8; cursor: pointer; }
     .lb-photo-picker:focus-within { outline: 3px solid #86c79d; outline-offset: 2px; }
@@ -143,9 +180,9 @@
         .lb-top { align-items: flex-start; flex-wrap: wrap; }
         .lb-top-actions { width: 100%; justify-content: space-between; }
         .lb-top h1 { font-size: 1.35rem; }
-        .lb-toolbar { align-items: stretch; flex-wrap: wrap; }
-        .lb-toolbar label { flex: 1; }
-        .lb-toolbar select { flex: 1; min-width: 120px; }
+        .lb-toolbar { grid-template-columns: 1fr; align-items: stretch; }
+        .lb-location-picker { grid-template-columns: 1fr; gap: 8px; }
+        .lb-toolbar > button { width: 100%; }
         .lb-billing-layout { grid-template-columns: 1fr; }
         .lb-stock-row { grid-template-columns: 1fr 1fr; }
         .lb-stock-row > div:first-child { grid-column: 1 / -1; }
@@ -153,7 +190,15 @@
         .lb-product-form { grid-template-columns: 1fr; }
         .lb-product-form .lb-form-wide { grid-column: auto; }
         .lb-product-form .lb-product-photo-field { grid-column: 1 / -1; }
+        .lb-manager-form { grid-template-columns: 1fr; gap: 12px; }
+        .lb-manager-form .lb-form-wide { grid-column: auto; }
+        .lb-manager-card { grid-template-columns: 1fr; gap: 12px; }
+        .lb-manager-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); justify-content: stretch; }
+        .lb-manager-actions button { width: 100%; }
         .lb-payment-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .lb-page button:not(:disabled) { transition: none; }
     }
 </style>
 
@@ -169,10 +214,16 @@
         </div>
     </div>
     <div class="lb-toolbar">
-        <label for="lb-location">Selected location
-            <select id="lb-location" aria-label="Selected location"></select>
-        </label>
-        <button id="lb-add-location" type="button" class="lb-secondary">Add location</button>
+        <div class="lb-location-picker">
+            <div class="lb-location-copy">
+                <strong>Work location</strong>
+                <small>Stock counts and sales are saved to the selected location.</small>
+            </div>
+            <label for="lb-location" class="lb-location-select">Selected location
+                <select id="lb-location" aria-label="Selected location"></select>
+            </label>
+        </div>
+        <button id="lb-add-location" type="button" class="lb-secondary"><span aria-hidden="true">＋</span> Add location</button>
     </div>
     <div class="lb-notice" id="lb-notice" role="status" aria-live="polite"></div>
     <div class="lb-tabs" role="tablist" aria-label="Local business">
@@ -286,8 +337,8 @@
     <section class="lb-view" data-panel="managerAccess">
         <div class="lb-panel">
             <h2>Create a franchise manager login</h2>
-            <p class="lb-muted">Create each account here and assign its shop. The manager gets a password setup email; email verification is required before accessing franchise data.</p>
-            <form class="lb-product-form" id="lb-manager-form">
+            <p class="lb-muted">Create one login per email and assign it to one active shop. Email verification is not required; access is controlled here.</p>
+            <form class="lb-manager-form" id="lb-manager-form">
                 <label>Manager name
                     <input id="lb-manager-name" type="text" maxlength="100" autocomplete="name" required>
                 </label>
@@ -299,6 +350,7 @@
                         <option value="">Select an active location</option>
                     </select>
                 </label>
+                <p class="lb-manager-help lb-form-wide" id="lb-manager-location-help" hidden>Add a location above before creating a manager login.</p>
                 <div class="lb-product-form-actions lb-form-wide">
                     <button id="lb-manager-create" type="submit">Create manager login</button>
                 </div>
@@ -312,17 +364,19 @@
     </section>
 </div>
 
-<dialog class="lb-location-dialog" id="lb-location-dialog">
+<dialog class="lb-location-dialog" id="lb-location-dialog" aria-labelledby="lb-location-dialog-title">
     <form id="lb-location-form" method="dialog">
-        <h2>Add location</h2>
+        <h2 id="lb-location-dialog-title">Add a stock location</h2>
+        <p>Give the shop or office a clear name so sales and stock are easy to identify.</p>
         <label>Location name
-            <input id="lb-location-name" type="text" maxlength="100" placeholder="Office or outlet name" required>
+            <input id="lb-location-name" type="text" maxlength="100" placeholder="e.g. Main Office or Kochi Shop" autocomplete="organization" required>
         </label>
+        <p class="lb-location-error" id="lb-location-error" role="alert" hidden></p>
         <div class="lb-product-form-actions">
-            <button type="submit">Save location</button>
+            <button type="submit">Add location</button>
             <button type="button" class="lb-secondary" id="lb-location-cancel">Cancel</button>
         </div>
     </form>
 </dialog>
 
-<script src="local-business.js?v=20261229-main-office-v3"></script>
+<script src="local-business.js?v=20261230-manager-access-v4"></script>

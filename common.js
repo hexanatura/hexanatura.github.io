@@ -317,6 +317,22 @@ function watchProductStockStatus() {
     });
 }
 
+function startProductSettingsWatch() {
+    const productShowcase = document.getElementById('productsShowcaseShell');
+    if (!productShowcase || !('IntersectionObserver' in window)) {
+        watchProductStockStatus();
+        return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+            observer.disconnect();
+            watchProductStockStatus();
+        }
+    }, { rootMargin: '500px 0px' });
+    observer.observe(productShowcase);
+}
+
 window.applyProductStockStatus = applyProductStockStatus;
 
 function renderQuickViewHighlights(highlights) {
@@ -1023,7 +1039,9 @@ function searchAllOrders(searchTerm) {
 
 function loadFooter() {
     const footerPlaceholder = document.getElementById('footer-placeholder');
-    if (footerPlaceholder) {
+    if (!footerPlaceholder) return;
+
+    const fetchFooter = () => {
         fetch("footer.html")
             .then(res => {
                 if (!res.ok) {
@@ -1045,11 +1063,22 @@ function loadFooter() {
             })
             .catch(err => {
                 console.error("Footer load failed", err);
-                // Create a simple fallback footer
-                footerPlaceholder.innerHTML = `
-                `;
+                footerPlaceholder.innerHTML = ``;
             });
+    };
+
+    if (!('IntersectionObserver' in window)) {
+        fetchFooter();
+        return;
     }
+
+    const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+            observer.disconnect();
+            fetchFooter();
+        }
+    }, { rootMargin: '800px 0px' });
+    observer.observe(footerPlaceholder);
 }
 
 function displayOrderTrackingData(orderData) {
@@ -2769,7 +2798,7 @@ window.addEventListener('scroll', () => {
 
 function initCommon() {
     addFavicon();
-    watchProductStockStatus();
+    startProductSettingsWatch();
     loadGuestData();
     initOrderTracking();
     loadFooter();
