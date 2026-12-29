@@ -89,11 +89,16 @@
         .stock-actions button { min-height: 42px; }
         .stock-actions svg { width: 17px; height: 17px; margin-right: 5px; vertical-align: -4px; }
         .movement-line { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; box-shadow: 0 3px 10px rgba(15, 23, 42, .05); }
+        .movement-line.movement-sale { border-color: #fecaca; background: #fff7f7; }
+        .movement-line.movement-received { border-color: #bbf7d0; background: #f2fbf4; }
         .movement-line .item-photo { width: 52px; height: 52px; border-radius: 11px; }
         .movement-heading { display: block; overflow-wrap: anywhere; }
         .movement-meta { display: block; margin-top: 3px; font-size: .82rem; }
         .movement-balance { display: grid; gap: 2px; text-align: right; white-space: nowrap; }
-        .movement-delta { color: #166534; font-weight: 800; }
+        .movement-delta { font-weight: 800; }
+        .movement-delta.negative { color: #b91c1c; }
+        .movement-delta.positive { color: #15803d; }
+        .movement-delta.neutral { color: #64748b; }
         .movement-on-hand { color: #64748b; font-size: .78rem; }
         .history-line { display: grid; gap: 10px; padding: 14px; border: 1px solid #dfe7ef; border-radius: 15px; background: #fff; box-shadow: 0 5px 15px rgba(15, 23, 42, .07); }
         .history-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -349,6 +354,6 @@
     };
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 </script>
-<script src="franchise-manager.js?v=20261229-franchise-v5"></script>
+<script src="franchise-manager.js?v=20261229-franchise-v6"></script>
 </body>
 </html>

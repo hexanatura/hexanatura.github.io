@@ -643,7 +643,9 @@
             const type = movement.type === "count" ? "Physical count" :
                 movement.type === "received" ? "Stock received" :
                     movement.type === "sale" ? "Sale" : "Stock update";
-            const row = node("div", "movement-line");
+            const movementClass = movement.type === "sale" ? "movement-sale" :
+                movement.type === "received" ? "movement-received" : "movement-other";
+            const row = node("div", `movement-line ${movementClass}`);
             const details = node("div", "movement-copy");
             details.append(
                 node("strong", "movement-heading", `${type} · ${imageProduct.name}`),
@@ -653,8 +655,10 @@
                 details.append(node("span", "muted movement-meta", movement.billNumber));
             }
             const balance = node("div", "movement-balance");
+            const deltaClass = movement.quantityDelta < 0 ? "negative" :
+                movement.quantityDelta > 0 ? "positive" : "neutral";
             balance.append(
-                node("strong", "movement-delta", `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta}`),
+                node("strong", `movement-delta ${deltaClass}`, `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta}`),
                 node("span", "movement-on-hand", `${movement.newBalance} on hand`)
             );
             row.append(renderProductImage(imageProduct, "item-photo"), details, balance);
