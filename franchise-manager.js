@@ -19,8 +19,22 @@
         unsubscribe: []
     };
     const demoProducts = [
-        { id: "demo-honey-500", name: "Natura AGMARK Honey", packSize: "500 g", pricePaise: 28000, active: true },
-        { id: "demo-honey-1kg", name: "Natura AGMARK Honey", packSize: "1 kg", pricePaise: 52000, active: true },
+        {
+            id: "demo-honey-500",
+            name: "Natura AGMARK Honey",
+            packSize: "500 g",
+            pricePaise: 28000,
+            photoUrl: "https://ik.imagekit.io/hexaanatura/Natura%20Agmark%20Honey%20500g?updatedAt=1766222498725&tr=w-660,q-75,f-auto",
+            active: true
+        },
+        {
+            id: "demo-honey-1kg",
+            name: "Natura AGMARK Honey",
+            packSize: "1 kg",
+            pricePaise: 52000,
+            photoUrl: "https://ik.imagekit.io/hexaanatura/Natura%20Agmark%20Honey%201kg?updatedAt=1766222517443&tr=w-660,q-75,f-auto",
+            active: true
+        },
         { id: "demo-gift-pack", name: "Honey Gift Pack", packSize: "250 g", pricePaise: 19500, active: true }
     ];
     let demoSaleNumber = 104;
@@ -149,7 +163,13 @@
                 paymentMethod: "upi",
                 totalPaise: 56000,
                 items: [
-                    { name: "Natura AGMARK Honey", quantity: 2, unitPricePaise: 28000, lineTotalPaise: 56000 }
+                    {
+                        productId: "demo-honey-500",
+                        name: "Natura AGMARK Honey",
+                        quantity: 2,
+                        unitPricePaise: 28000,
+                        lineTotalPaise: 56000
+                    }
                 ]
             },
             {
@@ -159,14 +179,27 @@
                 paymentMethod: "cash",
                 totalPaise: 71500,
                 items: [
-                    { name: "Natura AGMARK Honey", quantity: 1, unitPricePaise: 52000, lineTotalPaise: 52000 },
-                    { name: "Honey Gift Pack", quantity: 1, unitPricePaise: 19500, lineTotalPaise: 19500 }
+                    {
+                        productId: "demo-honey-1kg",
+                        name: "Natura AGMARK Honey",
+                        quantity: 1,
+                        unitPricePaise: 52000,
+                        lineTotalPaise: 52000
+                    },
+                    {
+                        productId: "demo-gift-pack",
+                        name: "Honey Gift Pack",
+                        quantity: 1,
+                        unitPricePaise: 19500,
+                        lineTotalPaise: 19500
+                    }
                 ]
             }
         ];
         state.movements = [
             {
                 type: "received",
+                productId: "demo-honey-500",
                 productName: "Natura AGMARK Honey · 500 g",
                 createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
                 quantityDelta: 6,
@@ -174,6 +207,7 @@
             },
             {
                 type: "sale",
+                productId: "demo-gift-pack",
                 productName: "Honey Gift Pack",
                 createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
                 quantityDelta: -1,
@@ -328,6 +362,7 @@
                 .onSnapshot(snapshot => {
                     state.sales = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                     renderHistory();
+                    renderMovements();
                 }, error => showNotice("Could not load this franchise's sales history: " + error.message, "error")),
             db.collection("localStockMovements")
                 .where("locationId", "==", locationId)
@@ -343,6 +378,30 @@
     function stockBalance(productId) {
         const balance = state.stock.get(productId)?.balance;
         return Number.isSafeInteger(balance) && balance >= 0 ? balance : 0;
+    }
+
+    function renderProductImage(product, className) {
+        const fallback = () => {
+            const placeholder = node("div", `${className} photo-placeholder`, "🍯");
+            placeholder.setAttribute("aria-hidden", "true");
+            return placeholder;
+        };
+        const imageUrl = typeof product?.photoUrl === "string" ? product.photoUrl : "";
+        let safeImageUrl = "";
+        try {
+            const parsed = new URL(imageUrl, window.location.origin);
+            if (parsed.protocol === "https:" || parsed.origin === window.location.origin) safeImageUrl = parsed.href;
+        } catch (_error) {
+            safeImageUrl = "";
+        }
+        if (!safeImageUrl) return fallback();
+
+        const image = node("img", className);
+        image.src = safeImageUrl;
+        image.alt = "";
+        image.loading = "lazy";
+        image.addEventListener("error", () => image.replaceWith(fallback()), { once: true });
+        return image;
     }
 
     function renderProducts() {
@@ -363,24 +422,7 @@
             const button = node("button", "product");
             button.type = "button";
             button.dataset.addProduct = product.id;
-            const imageUrl = typeof product.photoUrl === "string" ? product.photoUrl : "";
-            let safeImageUrl = "";
-            try {
-                const parsed = new URL(imageUrl, window.location.origin);
-                if (parsed.protocol === "https:" || parsed.origin === window.location.origin) safeImageUrl = parsed.href;
-            } catch (_error) {
-                safeImageUrl = "";
-            }
-            if (safeImageUrl) {
-                const image = node("img");
-                image.src = safeImageUrl;
-                image.alt = "";
-                image.loading = "lazy";
-                image.addEventListener("error", () => image.replaceWith(node("div", "photo-placeholder", "🍯")), { once: true });
-                button.append(image);
-            } else {
-                button.append(node("div", "photo-placeholder", "🍯"));
-            }
+            button.append(renderProductImage(product, "product-photo"));
             button.append(
                 node("strong", "", product.name || "Product"),
                 node("span", "muted", product.packSize || "Pack size not set"),
@@ -438,6 +480,9 @@
             (Boolean(state.pendingSale) && !state.retryAllowed);
         byId("finishSale").textContent = state.demoMode ? "Preview demo bill" :
             state.pendingSale ? "Retry same bill" : "Finish bill";
+        byId("mobileSellButton").disabled = !state.cart.size || (!state.demoMode && !navigator.onLine) || state.busy ||
+            (Boolean(state.pendingSale) && !state.retryAllowed);
+        byId("mobileSellButton").textContent = state.pendingSale ? "Retry sell" : "Sell";
         byId("checkSaleStatus").hidden = !state.pendingSale;
         byId("checkSaleStatus").disabled = state.busy || !navigator.onLine;
         ["paymentMethod", "customerName", "saleNotes"].forEach(id => {
@@ -454,10 +499,15 @@
         }
         state.products.forEach(product => {
             const row = node("div", "stock-line");
-            const detail = node("div");
+            const detail = node("div", "stock-info");
+            const balance = stockBalance(product.id);
+            const balanceLabel = node("span", "stock-balance",
+                balance === 0 ? "Out of stock" : `${balance} available`);
+            balanceLabel.dataset.level = balance === 0 ? "empty" : balance <= 3 ? "low" : "normal";
             detail.append(
                 node("strong", "", product.name || "Product"),
-                node("div", "muted", `${product.packSize || ""} · ${stockBalance(product.id)} in stock`)
+                node("span", "muted stock-pack", product.packSize || "Pack size not set"),
+                balanceLabel
             );
             const countOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "count"));
             const receiveOperation = state.demoMode ? null : readPendingMovement(pendingMovementKey(product.id, "received"));
@@ -473,7 +523,7 @@
             receiveButton.dataset.productId = product.id;
             receiveButton.disabled = state.busy || (!state.demoMode && !navigator.onLine);
             actions.append(countButton, receiveButton);
-            row.append(detail, actions);
+            row.append(renderProductImage(product, "item-photo"), detail, actions);
             container.append(row);
         });
     }
@@ -525,14 +575,48 @@
         }
         state.sales.forEach(sale => {
             const row = node("div", "history-line");
-            row.append(
-                node("strong", "", sale.billNumber || sale.id),
-                node("div", "muted", `${dateText(sale.createdAt)} · ${sale.items?.length || 0} line item(s) · ${String(sale.paymentMethod || "").toUpperCase()}`),
-                node("strong", "", money(sale.totalPaise))
+            const heading = node("div", "history-heading");
+            const details = node("div");
+            const metadata = node("div", "history-meta muted");
+            metadata.append(
+                node("span", "", dateText(sale.createdAt || sale.createdAtMillis)),
+                node("span", "", `${sale.items?.length || 0} product line(s)`)
             );
+            if (sale.paymentMethod) metadata.append(node("span", "", String(sale.paymentMethod).toUpperCase()));
+            if (sale.customerName) metadata.append(node("span", "", sale.customerName));
+            details.append(
+                node("strong", "history-number", sale.billNumber || sale.id),
+                metadata,
+                node("span", "history-status", "Completed")
+            );
+            heading.append(details, node("strong", "history-total", money(sale.totalPaise)));
+            row.append(heading);
+            const items = node("div", "history-items");
             (sale.items || []).forEach(item => {
-                row.append(node("div", "muted", `${item.name || "Product"} × ${item.quantity} · ${money(item.lineTotalPaise)}`));
+                const product = state.products.find(candidate => candidate.id === item.productId);
+                const imageProduct = {
+                    ...product,
+                    name: item.name || product?.name || "Product",
+                    photoUrl: item.photoUrl || product?.photoUrl || ""
+                };
+                const itemDetails = node("div", "history-item-name");
+                const itemMeta = [
+                    item.packSize || product?.packSize,
+                    `${money(item.unitPricePaise)} each`
+                ].filter(Boolean).join(" · ");
+                itemDetails.append(
+                    node("strong", "", `${imageProduct.name} × ${item.quantity}`),
+                    node("span", "muted", itemMeta)
+                );
+                const itemRow = node("div", "history-item");
+                itemRow.append(
+                    renderProductImage(imageProduct, "item-photo"),
+                    itemDetails,
+                    node("strong", "history-item-price", money(item.lineTotalPaise))
+                );
+                items.append(itemRow);
             });
+            row.append(items);
             container.append(row);
         });
     }
@@ -545,14 +629,33 @@
             return;
         }
         state.movements.forEach(movement => {
+            const product = state.products.find(candidate => candidate.id === movement.productId);
+            const saleItem = state.sales
+                .find(sale => sale.id === movement.saleId || sale.saleId === movement.saleId)
+                ?.items?.find(item => item.productId === movement.productId);
+            const imageProduct = {
+                ...product,
+                name: movement.productName || product?.name || saleItem?.name || movement.productId || "Product",
+                photoUrl: movement.photoUrl || product?.photoUrl || saleItem?.photoUrl || ""
+            };
             const type = movement.type === "count" ? "Physical count" :
                 movement.type === "received" ? "Stock received" :
-                    movement.type === "sale" ? `Sale ${movement.billNumber || ""}` : "Stock update";
+                    movement.type === "sale" ? "Sale" : "Stock update";
             const row = node("div", "movement-line");
-            row.append(
-                node("span", "", `${type}: ${movement.productName || movement.productId} · ${dateText(movement.createdAt)}`),
-                node("strong", "", `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta} → ${movement.newBalance}`)
+            const details = node("div", "movement-copy");
+            details.append(
+                node("strong", "movement-heading", `${type} · ${imageProduct.name}`),
+                node("span", "muted movement-meta", dateText(movement.createdAt || movement.createdAtMillis))
             );
+            if (movement.billNumber) {
+                details.append(node("span", "muted movement-meta", movement.billNumber));
+            }
+            const balance = node("div", "movement-balance");
+            balance.append(
+                node("strong", "movement-delta", `${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta}`),
+                node("span", "movement-on-hand", `${movement.newBalance} on hand`)
+            );
+            row.append(renderProductImage(imageProduct, "item-photo"), details, balance);
             container.append(row);
         });
     }
@@ -899,9 +1002,7 @@
             byId("stockDialog").close();
             state.stockEdit = null;
         });
-        byId("reviewBillButton").addEventListener("click", () => {
-            byId("cartPanel").scrollIntoView({ behavior: "smooth", block: "center" });
-        });
+        byId("mobileSellButton").addEventListener("click", finishSale);
         document.querySelectorAll(".tabs [data-view]").forEach(button => {
             button.addEventListener("click", () => {
                 document.querySelectorAll(".tabs [data-view]").forEach(tab =>

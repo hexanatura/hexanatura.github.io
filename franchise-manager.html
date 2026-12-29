@@ -62,22 +62,45 @@
         .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
         .product { display: grid; gap: 5px; text-align: left; padding: 0; overflow: hidden; color: #172033; background: white; border: 1px solid #e2e8f0; transition: transform .15s, border-color .15s; }
         .product:hover:not(:disabled) { transform: translateY(-2px); border-color: #86c79d; }
-        .product img, .photo-placeholder { width: 100%; height: 104px; object-fit: cover; background: #f1f5f9; }
-        .photo-placeholder { display: grid; place-items: center; font-size: 1.8rem; }
+        .product img, .product .photo-placeholder { display: block; width: 100%; height: 104px; object-fit: cover; background: #f1f5f9; }
+        .product .photo-placeholder { display: grid; place-items: center; font-size: 1.8rem; }
         .product span, .product strong { margin: 0 9px; }
         .product span:last-child { margin-bottom: 9px; }
         .product .price { color: #166534; font-weight: 800; }
-        .cart-line, .history-line, .stock-line, .movement-line { padding: 10px 0; border-bottom: 1px solid #edf2f7; }
-        .cart-line, .stock-line, .movement-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .item-photo { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #f1f5f9; }
+        .item-photo.photo-placeholder { display: grid; place-items: center; font-size: 1.5rem; }
+        .cart-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #edf2f7; }
         .cart-actions { display: flex; align-items: center; gap: 5px; }
         .small, .secondary { min-height: 34px; padding: 5px 10px; background: #e2e8f0; color: #172033; }
         .danger { background: #fee2e2; color: #991b1b; }
         .cart-fields { display: grid; gap: 9px; margin: 12px 0; }
-        .stock-line { align-items: end; flex-wrap: wrap; }
-        .stock-line > div:first-child { flex: 1 1 150px; }
+        .stock-line { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf2f7; }
+        .stock-info, .movement-copy, .history-item-name { min-width: 0; }
+        .stock-info strong, .history-item-name strong { display: block; line-height: 1.35; }
+        .stock-pack { display: block; margin-top: 3px; }
+        .stock-balance { display: inline-flex; margin-top: 7px; padding: 3px 9px; border-radius: 999px; background: #ecfdf5; color: #166534; font-size: .78rem; font-weight: 700; }
+        .stock-balance[data-level="low"] { background: #fff7ed; color: #9a3412; }
+        .stock-balance[data-level="empty"] { background: #fef2f2; color: #b91c1c; }
         .stock-actions { display: flex; gap: 8px; }
-        .stock-actions button { min-height: 38px; }
+        .stock-actions button { min-height: 42px; }
         .stock-actions svg { width: 17px; height: 17px; margin-right: 5px; vertical-align: -4px; }
+        .movement-line { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #edf2f7; }
+        .movement-line .item-photo { width: 52px; height: 52px; border-radius: 11px; }
+        .movement-heading { display: block; overflow-wrap: anywhere; }
+        .movement-meta { display: block; margin-top: 3px; font-size: .82rem; }
+        .movement-balance { display: grid; gap: 2px; text-align: right; white-space: nowrap; }
+        .movement-delta { color: #166534; font-weight: 800; }
+        .movement-on-hand { color: #64748b; font-size: .78rem; }
+        .history-line { display: grid; gap: 10px; margin-bottom: 10px; padding: 13px; border: 1px solid #e2e8f0; border-radius: 13px; background: #fff; }
+        .history-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .history-number { display: block; overflow-wrap: anywhere; }
+        .history-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; font-size: .82rem; }
+        .history-status { display: inline-flex; align-items: center; width: max-content; padding: 3px 8px; border-radius: 999px; background: #ecfdf5; color: #166534; font-size: .75rem; font-weight: 800; white-space: nowrap; }
+        .history-total { flex: 0 0 auto; text-align: right; font-size: 1rem; }
+        .history-items { display: grid; gap: 8px; }
+        .history-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding-top: 8px; border-top: 1px solid #edf2f7; }
+        .history-item .item-photo { width: 44px; height: 44px; border-radius: 9px; }
+        .history-item-price { text-align: right; white-space: nowrap; font-size: .88rem; font-weight: 700; }
         .optional-fields { margin: 10px 0; color: #17613d; font-size: .9rem; }
         .optional-fields summary { cursor: pointer; font-weight: 700; }
         .optional-fields .stack { margin-top: 10px; }
@@ -109,9 +132,15 @@
             .mobile-cart-bar:not([hidden]) { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #dbe3ec; background: rgba(255,255,255,.97); box-shadow: 0 -5px 18px rgba(15,23,42,.08); }
             .mobile-cart-bar span { display: block; color: #64748b; font-size: .82rem; }
             .mobile-cart-bar strong { display: block; color: #172033; font-size: 1.05rem; }
-            .stock-line { align-items: center; }
-            .stock-actions { width: 100%; }
-            .stock-actions button { flex: 1; }
+            .stock-line { grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; }
+            .stock-line .item-photo { width: 52px; height: 52px; }
+            .stock-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+            .movement-line { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; }
+            .movement-line .item-photo { width: 44px; height: 44px; }
+            .history-line { padding: 11px; }
+            .history-heading { align-items: center; }
+            .history-item { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; }
+            .history-item .item-photo { width: 40px; height: 40px; }
         }
     </style>
 </head>
@@ -262,7 +291,7 @@
     </section>
     <div class="mobile-cart-bar" id="mobileCartBar" hidden>
         <div><span id="mobileCartItemCount">0 items</span><strong id="mobileBillTotal">₹0.00</strong></div>
-        <button type="button" id="reviewBillButton">Review bill</button>
+        <button type="button" id="mobileSellButton">Sell</button>
     </div>
 </main>
 <dialog class="stock-dialog" id="stockDialog">
@@ -270,7 +299,7 @@
         <h2 id="stockDialogTitle">Update stock</h2>
         <p class="muted" id="stockDialogProduct"></p>
         <label id="stockQuantityLabel">Quantity
-            <input id="stockQuantity" type="number" min="0" step="1" required>
+            <input id="stockQuantity" type="number" inputmode="numeric" min="0" step="1" required>
         </label>
         <div class="actions">
             <button type="submit" id="saveStockButton">Save update</button>
