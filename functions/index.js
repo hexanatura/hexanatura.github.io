@@ -10,6 +10,11 @@ const { getMessaging } = require("firebase-admin/messaging");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const {
+  buildDailySecurityReport,
+  getSecurityReportPeriod,
+  getThalasseryDateKey
+} = require("./securityReport");
+const {
   completeLocalSale,
   initializeLocationProductCatalog,
   recordDailyStockSnapshot,
@@ -214,24 +219,6 @@ async function requireCareerAdmin(request) {
 async function isCareerAdmin(uid) {
   const snapshot = await getFirestore().collection("admins").doc(uid).get();
   return snapshot.exists && snapshot.data().admin === true;
-}
-
-function getThalasseryDateKey(date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function getPreviousDateKey(dateKey) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day) - 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
 }
 
 async function recordDashboardAccess(request, granted) {
@@ -2494,36 +2481,18 @@ exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler
     throw new Error("The daily security report received an invalid schedule time.");
   }
 
-  const currentDate = getThalasseryDateKey(scheduledAt);
-  const reportDate = getPreviousDateKey(currentDate);
-  const periodStart = new Date(`${reportDate}T00:00:00+05:30`);
-  const periodEnd = new Date(`${currentDate}T00:00:00+05:30`);
+  const { reportDate, periodStart, periodEnd } = getSecurityReportPeriod(scheduledAt);
   const activitySnapshot = await getFirestore()
     .collection("securityDailyActivity")
     .doc(reportDate)
     .get();
   const activity = activitySnapshot.data() || {};
-  const adminAccessGranted = Number.isSafeInteger(activity.adminAccessGranted)
-    ? activity.adminAccessGranted
-    : 0;
-  const adminAccessDenied = Number.isSafeInteger(activity.adminAccessDenied)
-    ? activity.adminAccessDenied
-    : 0;
 
   await getFirestore().collection("securityReports").doc(reportDate).set({
-    reportDate,
+    ...buildDailySecurityReport({ reportDate, activity }),
     generatedAt: FieldValue.serverTimestamp(),
     periodStart: Timestamp.fromDate(periodStart),
-    periodEnd: Timestamp.fromDate(periodEnd),
-    adminAccessGranted,
-    adminAccessDenied,
-    status: adminAccessDenied > 0 ? "review" : "no-recorded-denials",
-    summary: adminAccessDenied > 0
-      ? `${adminAccessDenied} dashboard admin-access check(s) were denied and should be reviewed.`
-      : "No denied dashboard admin-access checks were recorded during this period.",
-    monitoringScope: "Counts authenticated calls to the dashboard admin-access check. Repeated checks by the same account and outcome within five minutes are grouped.",
-    limitations: "This report does not monitor failed password sign-ins, direct Firestore or Storage requests, Google Cloud IAM activity, or third-party provider accounts. A report with no recorded denials does not prove that no breach occurred.",
-    lastDeniedAt: activity.lastDeniedAt || null
+    periodEnd: Timestamp.fromDate(periodEnd)
   });
 });
 
