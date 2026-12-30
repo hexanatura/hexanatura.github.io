@@ -216,6 +216,53 @@ async function isCareerAdmin(uid) {
   return snapshot.exists && snapshot.data().admin === true;
 }
 
+function getThalasseryDateKey(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function getPreviousDateKey(dateKey) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day) - 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+async function recordDashboardAccess(request, granted) {
+  const uid = request.auth?.uid;
+  if (!uid) return;
+
+  const db = getFirestore();
+  const now = Timestamp.now();
+  const eventType = granted ? "granted" : "denied";
+  const rateLimitId = crypto.createHash("sha256")
+    .update(`${uid}:${eventType}`)
+    .digest("hex");
+  const rateLimitRef = db.collection("securityAccessRateLimits").doc(rateLimitId);
+  const dailyActivityRef = db.collection("securityDailyActivity")
+    .doc(getThalasseryDateKey(now.toDate()));
+
+  await db.runTransaction(async (transaction) => {
+    const rateLimitSnapshot = await transaction.get(rateLimitRef);
+    const lastRecordedAt = rateLimitSnapshot.data()?.lastRecordedAt?.toMillis?.() || 0;
+    if (lastRecordedAt > now.toMillis() - 5 * 60 * 1000) return;
+
+    transaction.set(rateLimitRef, { lastRecordedAt: now }, { merge: true });
+    transaction.set(dailyActivityRef, {
+      adminAccessGranted: FieldValue.increment(granted ? 1 : 0),
+      adminAccessDenied: FieldValue.increment(granted ? 0 : 1),
+      ...(granted ? {} : { lastDeniedAt: now }),
+      updatedAt: now
+    }, { merge: true });
+  });
+}
+
 function readFranchiseText(value, field, maxLength) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > maxLength) {
     throw new HttpsError("invalid-argument", `Enter a valid ${field}.`);
@@ -1658,11 +1705,6 @@ exports.createRazorpayOrder = onCall(
   }
 );
 
-exports.testRazorpayConfig = require("firebase-functions/v2").https.onRequest(
-  { region: "asia-south1" },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
 /* ===== VERIFY AND FINALIZE PAYMENT ===== */
 exports.verifyPayment = onCall(
   {
@@ -2111,23 +2153,6 @@ exports.resendOrderEmail = require("firebase-functions/v2").https.onCall(
   }
 );
 
-/* 🧪 TEST FUNCTION */
-exports.testEmailConfig = require("firebase-functions/v2").https.onRequest(
-  { region: "asia-south1" },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
-// The callable createRazorpayOrder is the only supported payment-order endpoint.
-exports.createRazorpayOrderHttp = require("firebase-functions/v2").https.onRequest(
-  {
-    region: "asia-south1",
-    timeoutSeconds: 30,
-    memory: "256MiB",
-    maxInstances: 10
-  },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
 /* ===== CLEANUP EXPIRED TEMP ORDERS ===== */
 exports.cleanupTempOrders = require("firebase-functions/v2").scheduler.onSchedule({
   schedule: "every 1 hours",
@@ -2449,8 +2474,57 @@ exports.getCareerApplications = onCall(async (request) => {
 });
 
 exports.checkAdminAccess = onCall(async (request) => {
-  await requireCareerAdmin(request);
+  if (!request.auth?.uid) {
+    throw new HttpsError("unauthenticated", "Sign in as an administrator to continue.");
+  }
+  if (!await isCareerAdmin(request.auth.uid)) {
+    await recordDashboardAccess(request, false);
+    throw new HttpsError("permission-denied", "Administrator access is required.");
+  }
+  await recordDashboardAccess(request, true);
   return { admin: true };
+});
+
+exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler.onSchedule({
+  schedule: "0 8 * * *",
+  timeZone: "Asia/Kolkata"
+}, async (event) => {
+  const scheduledAt = event.scheduleTime ? new Date(event.scheduleTime) : new Date();
+  if (Number.isNaN(scheduledAt.getTime())) {
+    throw new Error("The daily security report received an invalid schedule time.");
+  }
+
+  const currentDate = getThalasseryDateKey(scheduledAt);
+  const reportDate = getPreviousDateKey(currentDate);
+  const periodStart = new Date(`${reportDate}T00:00:00+05:30`);
+  const periodEnd = new Date(`${currentDate}T00:00:00+05:30`);
+  const activitySnapshot = await getFirestore()
+    .collection("securityDailyActivity")
+    .doc(reportDate)
+    .get();
+  const activity = activitySnapshot.data() || {};
+  const adminAccessGranted = Number.isSafeInteger(activity.adminAccessGranted)
+    ? activity.adminAccessGranted
+    : 0;
+  const adminAccessDenied = Number.isSafeInteger(activity.adminAccessDenied)
+    ? activity.adminAccessDenied
+    : 0;
+
+  await getFirestore().collection("securityReports").doc(reportDate).set({
+    reportDate,
+    generatedAt: FieldValue.serverTimestamp(),
+    periodStart: Timestamp.fromDate(periodStart),
+    periodEnd: Timestamp.fromDate(periodEnd),
+    adminAccessGranted,
+    adminAccessDenied,
+    status: adminAccessDenied > 0 ? "review" : "no-recorded-denials",
+    summary: adminAccessDenied > 0
+      ? `${adminAccessDenied} dashboard admin-access check(s) were denied and should be reviewed.`
+      : "No denied dashboard admin-access checks were recorded during this period.",
+    monitoringScope: "Counts authenticated calls to the dashboard admin-access check. Repeated checks by the same account and outcome within five minutes are grouped.",
+    limitations: "This report does not monitor failed password sign-ins, direct Firestore or Storage requests, Google Cloud IAM activity, or third-party provider accounts. A report with no recorded denials does not prove that no breach occurred.",
+    lastDeniedAt: activity.lastDeniedAt || null
+  });
 });
 
 exports.getFranchiseManagerAccess = onCall(async (request) => {

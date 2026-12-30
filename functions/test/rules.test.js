@@ -40,6 +40,16 @@ before(async () => {
       db.doc("careerApplications/private-application").set({ name: "Private" }),
       db.doc("admins/admin").set({ admin: true }),
       db.doc("admins/alice").set({ admin: false }),
+      db.doc("securityReports/2026-04-04").set({
+        reportDate: "2026-04-04",
+        adminAccessDenied: 1
+      }),
+      db.doc("securityDailyActivity/2026-04-04").set({
+        adminAccessDenied: 1
+      }),
+      db.doc("securityAccessRateLimits/test-limit").set({
+        lastRecordedAt: new Date()
+      }),
       db.doc("franchiseManagers/manager-one").set({
         status: "active",
         locationId: "shop-one",
@@ -148,9 +158,14 @@ describe("Firestore security rules", () => {
     const userDb = environment.authenticatedContext("alice").firestore();
     const adminDb = environment.authenticatedContext("admin").firestore();
     await assertFails(userDb.doc("careerApplications/private-application").get());
+    await assertFails(userDb.doc("securityReports/2026-04-04").get());
     await assertFails(userDb.doc("orders/private-order").get());
     await assertFails(userDb.doc("admins/admin").get());
     await assertSucceeds(adminDb.doc("careerApplications/private-application").get());
+    await assertSucceeds(adminDb.doc("securityReports/2026-04-04").get());
+    await assertFails(adminDb.doc("securityReports/2026-04-04").update({ adminAccessDenied: 0 }));
+    await assertFails(adminDb.doc("securityDailyActivity/2026-04-04").get());
+    await assertFails(adminDb.doc("securityAccessRateLimits/test-limit").get());
     await assertSucceeds(adminDb.doc("orders/private-order").get());
     await assertSucceeds(adminDb.doc("admins/admin").get());
     await assertSucceeds(adminDb.collection("localLocations").get());

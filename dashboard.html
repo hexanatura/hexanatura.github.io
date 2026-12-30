@@ -2670,6 +2670,489 @@ body {
     }
 }
 
+.security-report-card {
+    margin: 0 0 24px;
+    padding: 22px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(145deg, #fff, #f8fafc);
+    box-shadow: var(--shadow-sm);
+}
+
+.security-report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.security-report-heading h2 {
+    color: var(--primary);
+    font: 700 1.15rem 'Outfit', sans-serif;
+}
+
+.security-report-heading p,
+.security-report-note,
+.security-report-generated {
+    color: var(--gray);
+    font-size: 0.85rem;
+}
+
+.security-report-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.security-report-status {
+    padding: 7px 11px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.security-report-status.review {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.security-report-status.clear {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.security-report-download {
+    min-height: 40px;
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.security-report-download:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.security-report-summary {
+    margin-bottom: 14px;
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.security-report-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.security-report-metric {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: #fff;
+}
+
+.security-report-metric span {
+    display: block;
+    color: var(--gray);
+    font-size: 0.78rem;
+}
+
+.security-report-metric strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--primary);
+    font: 700 1.35rem 'Outfit', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.security-report-note {
+    margin-top: 8px;
+    line-height: 1.5;
+}
+
+.mobile-tab-bar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body {
+        background: #f1f5f9;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .dashboard-container {
+        display: block;
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-x: clip;
+    }
+
+    #mobileMenuBtn {
+        display: none;
+    }
+
+    .main-content {
+        width: 100%;
+        min-width: 0;
+        padding: 12px 14px calc(92px + env(safe-area-inset-bottom));
+    }
+
+    .top-header {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "profile profile"
+            "search search"
+            "actions actions";
+        gap: 10px;
+        width: 100%;
+        margin: 0 0 14px;
+        padding: 0;
+    }
+
+    .admin-profile {
+        grid-area: profile;
+        justify-self: end;
+        max-width: 100%;
+        margin: 0;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.9);
+    }
+
+    .profile-role,
+    .profile-dropdown {
+        display: none;
+    }
+
+    .profile-avatar {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+    }
+
+    .profile-name {
+        max-width: 60vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .search-bar {
+        grid-area: search;
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        min-height: 46px;
+        margin: 0;
+    }
+
+    .header-icons {
+        grid-area: actions;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        margin: 0;
+    }
+
+    .header-icons a[href^="https://www.instagram.com"],
+    .header-icons a[href^="https://www.facebook.com"],
+    .header-icons a[href^="https://www.linkedin.com"],
+    .header-icons a[href^="https://wa.me"],
+    .header-icons a[href^="https://www.youtube.com"],
+    .header-icons a[href^="mailto:"] {
+        display: none;
+    }
+
+    .icon-btn {
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+    }
+
+    #dashboardBody {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .welcome-calendar-section {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: 100%;
+        margin-bottom: 0;
+    }
+
+    .welcome-section,
+    .calendar-section,
+    .reviews-section,
+    .security-report-card {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 16px;
+        border-radius: 20px;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+    }
+
+    .welcome-header {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .welcome-title {
+        font-size: clamp(1.35rem, 6vw, 1.8rem);
+        line-height: 1.2;
+    }
+
+    .welcome-subtitle {
+        margin-top: 5px;
+        font-size: 0.86rem;
+    }
+
+    .date-widget {
+        align-self: stretch;
+        max-width: 100%;
+    }
+
+    .welcome-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .welcome-stat {
+        min-width: 0;
+        padding: 12px;
+        border-radius: 15px;
+    }
+
+    .stat-number {
+        font-size: clamp(1rem, 5vw, 1.35rem);
+        overflow-wrap: anywhere;
+    }
+
+    .stat-text {
+        font-size: 0.72rem;
+    }
+
+    .recent-orders-section {
+        margin-top: 18px;
+    }
+
+    .orders-list {
+        display: flex;
+        gap: 10px;
+        width: calc(100% + 16px);
+        margin-right: -16px;
+        padding: 4px 16px 8px 0;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .order-item {
+        min-width: min(230px, 76vw);
+        flex: 0 0 min(230px, 76vw);
+        scroll-snap-align: start;
+    }
+
+    .calendar-title,
+    .reviews-title {
+        align-items: center;
+        gap: 10px;
+    }
+
+    .calendar-title button,
+    .review-action-btn {
+        min-height: 42px;
+    }
+
+    .calendar-header {
+        margin-top: 10px;
+    }
+
+    .calendar-weekdays,
+    .calendar-days {
+        gap: 4px;
+    }
+
+    .calendar-day {
+        min-width: 0;
+        height: clamp(34px, 10vw, 42px);
+        font-size: 0.82rem;
+    }
+
+    .reviews-activities-section {
+        display: block;
+        width: 100%;
+        margin: 0;
+    }
+
+    .reviews-title {
+        flex-wrap: wrap;
+    }
+
+    .review-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        width: 100%;
+    }
+
+    .review-action-btn {
+        flex: 1 1 90px;
+        justify-content: center;
+        padding: 8px;
+    }
+
+    .security-report-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .security-report-actions {
+        justify-content: space-between;
+    }
+
+    .security-report-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .security-report-metric {
+        padding: 11px;
+    }
+
+    .security-report-metric:last-child {
+        grid-column: 1 / -1;
+    }
+
+    #dynamicPage {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mobile-tab-bar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1250;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+        border-top: 1px solid rgba(15, 23, 42, 0.1);
+        background: rgba(255, 255, 255, 0.97);
+        box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.1);
+        backdrop-filter: blur(14px);
+    }
+
+    .mobile-tab-bar[hidden] {
+        display: none !important;
+    }
+
+    .mobile-tab-bar.menu-open {
+        display: none !important;
+    }
+
+    .mobile-tab-button {
+        display: flex;
+        min-width: 0;
+        min-height: 54px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        border: 0;
+        border-radius: 13px;
+        background: transparent;
+        color: #64748b;
+        font: 600 0.65rem 'Inter', sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+    .mobile-tab-button i {
+        font-size: 1.05rem;
+    }
+
+    .mobile-tab-button.active {
+        background: #ecfdf5;
+        color: #15803d;
+    }
+
+    #loginModal {
+        padding: 14px;
+    }
+
+    .login-card {
+        width: min(100%, 420px);
+        padding: 24px 18px;
+        border-radius: 22px;
+    }
+
+    .login-input,
+    #loginSubmit {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    #dynamicPage :where(.table-wrapper, .table-container) {
+        max-width: calc(100vw - 28px);
+    }
+}
+
+@media (max-width: 380px) {
+    .main-content {
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+
+    .welcome-section,
+    .calendar-section,
+    .reviews-section,
+    .security-report-card {
+        padding: 13px;
+    }
+
+    .welcome-stats {
+        gap: 7px;
+    }
+
+    .welcome-stat {
+        padding: 10px;
+    }
+
+    .mobile-tab-bar {
+        padding-right: 5px;
+        padding-left: 5px;
+    }
+}
+
     </style>
 </head>
 <body>
@@ -2947,10 +3430,64 @@ body {
                         <div class="reviews-list" id="dashboardRecentReviews"></div>
                     </div>
                 </div>
+
+                <section class="security-report-card" aria-labelledby="securityReportTitle">
+                    <div class="security-report-header">
+                        <div class="security-report-heading">
+                            <h2 id="securityReportTitle">Daily security report</h2>
+                            <p>Generated automatically at 8:00 AM India time.</p>
+                        </div>
+                        <div class="security-report-actions">
+                            <span class="security-report-status" id="securityReportStatus">Waiting for report</span>
+                            <button class="security-report-download" id="downloadSecurityReport" type="button" disabled>
+                                <i class="fas fa-download" aria-hidden="true"></i> Download
+                            </button>
+                        </div>
+                    </div>
+                    <p class="security-report-summary" id="securityReportSummary" aria-live="polite">
+                        The first daily report will appear after the scheduled report run.
+                    </p>
+                    <div class="security-report-metrics">
+                        <div class="security-report-metric">
+                            <span>Denied admin checks</span>
+                            <strong id="securityAccessDenied">—</strong>
+                        </div>
+                        <div class="security-report-metric">
+                            <span>Recorded admin checks</span>
+                            <strong id="securityAccessGranted">—</strong>
+                        </div>
+                        <div class="security-report-metric">
+                            <span>Report date</span>
+                            <strong id="securityReportDate">—</strong>
+                        </div>
+                    </div>
+                    <p class="security-report-note" id="securityReportGenerated"></p>
+                    <p class="security-report-note">
+                        This report covers authenticated checks to this dashboard only. It does not monitor failed password sign-ins, direct database or storage requests, Google Cloud IAM, or third-party accounts; no recorded alerts do not prove that no breach occurred.
+                    </p>
+                </section>
             </div>
 
             <div id="dynamicPage"></div>
         </div>
+
+        <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="Dashboard quick navigation" hidden>
+            <button class="mobile-tab-button active" type="button" data-menu-id="menuDashboard" aria-label="Dashboard">
+                <i class="fas fa-house" aria-hidden="true"></i><span>Home</span>
+            </button>
+            <button class="mobile-tab-button" type="button" data-menu-id="menuOrders" aria-label="Orders">
+                <i class="fas fa-bag-shopping" aria-hidden="true"></i><span>Orders</span>
+            </button>
+            <button class="mobile-tab-button" type="button" data-menu-id="menuProductStock" aria-label="Product stock">
+                <i class="fas fa-boxes-stacked" aria-hidden="true"></i><span>Stock</span>
+            </button>
+            <button class="mobile-tab-button" type="button" data-menu-id="menuLocalBusiness" aria-label="Local business">
+                <i class="fas fa-store" aria-hidden="true"></i><span>Local</span>
+            </button>
+            <button class="mobile-tab-button" id="mobileMoreButton" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="More dashboard sections">
+                <i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span>
+            </button>
+        </nav>
     </div>
 
     <!-- LOGIN MODAL (AUTH REQUIRED) -->
@@ -4855,6 +5392,22 @@ function setupMobileMenu() {
     mobileMenuInitialized = true;
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const mobileMoreButton = document.getElementById("mobileMoreButton");
+
+    document.querySelectorAll(".mobile-tab-button[data-menu-id]").forEach(button => {
+        button.addEventListener("click", () => {
+            document.getElementById(button.dataset.menuId)?.click();
+        });
+    });
+
+    if (mobileMoreButton) {
+        mobileMoreButton.addEventListener("click", () => {
+            toggleMobileMenu();
+            const isExpanded = document.getElementById("sidebar")?.classList.contains("active") || false;
+            mobileMoreButton.setAttribute("aria-expanded", String(isExpanded));
+            mobileMoreButton.classList.toggle("active", isExpanded);
+        });
+    }
     
     if (mobileMenuBtn) {
         mobileMenuBtn.addEventListener('click', (e) => {
@@ -4887,6 +5440,7 @@ function toggleMobileMenu() {
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebarOverlay');
     const body = document.body;
+    const mobileTabBar = document.getElementById("mobileTabBar");
     
     if (!sidebar || !overlay) return;
     
@@ -4895,12 +5449,14 @@ function toggleMobileMenu() {
     if (isActive) {
         sidebar.classList.remove('active');
         overlay.classList.remove('active');
+        mobileTabBar?.classList.remove("menu-open");
         body.style.overflow = 'auto';
         document.getElementById('mobileMenuBtn')?.setAttribute('aria-expanded', 'false');
         document.getElementById('mobileMenuBtn')?.setAttribute('aria-label', 'Open dashboard menu');
     } else {
         sidebar.classList.add('active');
         overlay.classList.add('active');
+        mobileTabBar?.classList.add("menu-open");
         body.style.overflow = 'hidden';
         document.getElementById('mobileMenuBtn')?.setAttribute('aria-expanded', 'true');
         document.getElementById('mobileMenuBtn')?.setAttribute('aria-label', 'Close dashboard menu');
@@ -4916,9 +5472,12 @@ function closeMobileMenu() {
     
     sidebar.classList.remove('active');
     overlay.classList.remove('active');
+    document.getElementById("mobileTabBar")?.classList.remove("menu-open");
     body.style.overflow = 'auto';
     document.getElementById('mobileMenuBtn')?.setAttribute('aria-expanded', 'false');
     document.getElementById('mobileMenuBtn')?.setAttribute('aria-label', 'Open dashboard menu');
+    document.getElementById("mobileMoreButton")?.setAttribute("aria-expanded", "false");
+    document.getElementById("mobileMoreButton")?.classList.remove("active");
 }
 
     function updateBadge(el, count) {
@@ -4945,6 +5504,117 @@ function closeMobileMenu() {
 
     let careerApplicationsCountInterval = null;
     let careerApplicationsCountRequest = null;
+    let securityReportUnsubscribe = null;
+    let latestSecurityReport = null;
+
+    function formatSecurityReportDate(dateKey) {
+        const date = new Date(`${dateKey}T12:00:00+05:30`);
+        return Number.isNaN(date.getTime())
+            ? dateKey
+            : new Intl.DateTimeFormat("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "Asia/Kolkata"
+            }).format(date);
+    }
+
+    function renderSecurityReport(report) {
+        latestSecurityReport = report;
+        const status = document.getElementById("securityReportStatus");
+        const summary = document.getElementById("securityReportSummary");
+        const denied = document.getElementById("securityAccessDenied");
+        const granted = document.getElementById("securityAccessGranted");
+        const reportDate = document.getElementById("securityReportDate");
+        const generated = document.getElementById("securityReportGenerated");
+        const downloadButton = document.getElementById("downloadSecurityReport");
+        if (!status || !summary || !denied || !granted || !reportDate || !downloadButton) return;
+
+        const deniedCount = Number.isSafeInteger(report.adminAccessDenied)
+            ? report.adminAccessDenied
+            : 0;
+        const grantedCount = Number.isSafeInteger(report.adminAccessGranted)
+            ? report.adminAccessGranted
+            : 0;
+        status.className = `security-report-status ${report.status === "review" ? "review" : "clear"}`;
+        status.textContent = report.status === "review" ? "Review access" : "No denials recorded";
+        summary.textContent = typeof report.summary === "string"
+            ? report.summary
+            : "The report was saved without a summary.";
+        denied.textContent = String(deniedCount);
+        granted.textContent = String(grantedCount);
+        reportDate.textContent = formatSecurityReportDate(String(report.reportDate || ""));
+        if (generated) {
+            const generatedAt = report.generatedAt?.toDate?.();
+            generated.textContent = generatedAt
+                ? `Generated ${generatedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`
+                : "";
+        }
+        downloadButton.disabled = false;
+    }
+
+    function subscribeToSecurityReports() {
+        if (securityReportUnsubscribe) return;
+
+        securityReportUnsubscribe = db.collection("securityReports")
+            .orderBy("reportDate", "desc")
+            .limit(1)
+            .onSnapshot(snapshot => {
+                if (snapshot.empty) {
+                    latestSecurityReport = null;
+                    const status = document.getElementById("securityReportStatus");
+                    const summary = document.getElementById("securityReportSummary");
+                    const downloadButton = document.getElementById("downloadSecurityReport");
+                    if (status) {
+                        status.className = "security-report-status";
+                        status.textContent = "Waiting for report";
+                    }
+                    if (summary) {
+                        summary.textContent = "The first report will appear after the next 8:00 AM India-time report run.";
+                    }
+                    ["securityAccessDenied", "securityAccessGranted", "securityReportDate"].forEach(id => {
+                        const element = document.getElementById(id);
+                        if (element) element.textContent = "—";
+                    });
+                    if (downloadButton) downloadButton.disabled = true;
+                    return;
+                }
+                renderSecurityReport(snapshot.docs[0].data());
+            }, error => {
+                console.error("Daily security report could not be loaded:", error);
+                const status = document.getElementById("securityReportStatus");
+                const summary = document.getElementById("securityReportSummary");
+                if (status) status.textContent = "Report unavailable";
+                if (summary) summary.textContent = "The report could not be loaded. Check the connection and try again.";
+            });
+    }
+
+    function stopSecurityReportListener() {
+        if (securityReportUnsubscribe) securityReportUnsubscribe();
+        securityReportUnsubscribe = null;
+        latestSecurityReport = null;
+    }
+
+    function downloadLatestSecurityReport() {
+        if (!latestSecurityReport) return;
+
+        const toIsoString = value => value?.toDate?.()?.toISOString?.() || null;
+        const report = {
+            ...latestSecurityReport,
+            generatedAt: toIsoString(latestSecurityReport.generatedAt),
+            periodStart: toIsoString(latestSecurityReport.periodStart),
+            periodEnd: toIsoString(latestSecurityReport.periodEnd),
+            lastDeniedAt: toIsoString(latestSecurityReport.lastDeniedAt)
+        };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {
+            type: "application/json"
+        }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `natura-security-report-${report.reportDate}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
     async function refreshCareerApplicationsCount() {
         const badge = document.getElementById("countCareerApplications");
@@ -5021,6 +5691,17 @@ function closeMobileMenu() {
             const menuText = this.querySelector('.menu-text').textContent.trim();
             menuItems.forEach(i => i.classList.remove('active'));
             this.classList.add('active');
+            const selectedMobileTab = document.querySelector(
+                `.mobile-tab-button[data-menu-id="${this.id}"]`
+            );
+            document.querySelectorAll(".mobile-tab-button[data-menu-id]").forEach(button => {
+                button.classList.toggle("active", button === selectedMobileTab);
+            });
+            const mobileMoreButton = document.getElementById("mobileMoreButton");
+            if (mobileMoreButton) {
+                mobileMoreButton.classList.toggle("active", !selectedMobileTab);
+                mobileMoreButton.setAttribute("aria-expanded", "false");
+            }
 
             switch (menuText) {
                 case 'Dashboard':
@@ -5102,6 +5783,10 @@ function closeMobileMenu() {
         if (createCloseBtn) createCloseBtn.addEventListener('click', closeCreateReviewModal);
         if (createCancelBtn) createCancelBtn.addEventListener('click', closeCreateReviewModal);
         if (createSaveBtn) createSaveBtn.addEventListener('click', saveCreateReview);
+        const downloadSecurityReportButton = document.getElementById("downloadSecurityReport");
+        if (downloadSecurityReportButton) {
+            downloadSecurityReportButton.addEventListener("click", downloadLatestSecurityReport);
+        }
     }
 
     function initDashboard() {
@@ -5115,6 +5800,7 @@ function closeMobileMenu() {
         setupMobileMenu();
         updateDateWidget();
         initCalendar();
+        subscribeToSecurityReports();
 
         setTimeout(() => {
             loadDashboardRecentOrders();
@@ -5208,6 +5894,9 @@ function closeMobileMenu() {
         }
 
         if (!user) {
+            stopSecurityReportListener();
+            const mobileTabBar = document.getElementById("mobileTabBar");
+            if (mobileTabBar) mobileTabBar.hidden = true;
             if (loginModal) loginModal.style.display = "flex";
             if (dashboardEl) dashboardEl.style.display = "none";
             if (sidebarEl) sidebarEl.style.display = "none";
@@ -5224,6 +5913,8 @@ function closeMobileMenu() {
             if (dashboardEl) dashboardEl.style.display = "block";
             if (sidebarEl) sidebarEl.style.display = "block";
             if (topHeaderEl) topHeaderEl.style.display = "flex";
+            const mobileTabBar = document.getElementById("mobileTabBar");
+            if (mobileTabBar) mobileTabBar.hidden = false;
 
             const adminName = document.getElementById("adminName");
             if (adminName && user.email) adminName.textContent = user.email;
@@ -5238,6 +5929,9 @@ function closeMobileMenu() {
             openManagerPushTarget();
 
         } catch (err) {
+            stopSecurityReportListener();
+            const mobileTabBar = document.getElementById("mobileTabBar");
+            if (mobileTabBar) mobileTabBar.hidden = true;
             if (dashboardEl) dashboardEl.style.display = "none";
             if (sidebarEl) sidebarEl.style.display = "none";
             if (topHeaderEl) topHeaderEl.style.display = "none";
