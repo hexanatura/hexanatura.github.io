@@ -5851,6 +5851,13 @@ function closeMobileMenu() {
 
             if (loginErrorEl) loginErrorEl.textContent = "";
 
+            if (window.location.protocol === "file:") {
+                if (loginErrorEl) {
+                    loginErrorEl.textContent = "Open the dashboard from its HTTPS website. A local HTML file cannot sign in with Firebase.";
+                }
+                return;
+            }
+
             if (!email || !password) {
                 if (loginErrorEl) loginErrorEl.textContent = "Enter email and password.";
                 return;
@@ -5859,7 +5866,18 @@ function closeMobileMenu() {
             firebase.auth().signInWithEmailAndPassword(email, password)
                 .catch(err => {
                     console.error(err);
-                    if (loginErrorEl) loginErrorEl.textContent = "Invalid email or password.";
+                    if (!loginErrorEl) return;
+
+                    const signInMessages = {
+                        "auth/invalid-credential": "Invalid email or password.",
+                        "auth/wrong-password": "Invalid email or password.",
+                        "auth/user-not-found": "Invalid email or password.",
+                        "auth/user-disabled": "This account is disabled. Contact the administrator.",
+                        "auth/too-many-requests": "Too many sign-in attempts. Wait a while before trying again.",
+                        "auth/network-request-failed": "Could not reach Firebase Authentication. Check your connection and try again.",
+                        "auth/unauthorized-domain": "This website domain is not authorized for Firebase Authentication."
+                    };
+                    loginErrorEl.textContent = signInMessages[err.code] || "Sign-in could not be completed. Check your connection and try again.";
                 });
         });
     }
