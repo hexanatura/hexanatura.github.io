@@ -10,6 +10,11 @@ const { getMessaging } = require("firebase-admin/messaging");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const {
+  buildDailySecurityReport,
+  getSecurityReportPeriod,
+  getThalasseryDateKey
+} = require("./securityReport");
+const {
   completeLocalSale,
   initializeLocationProductCatalog,
   recordDailyStockSnapshot,
@@ -214,6 +219,35 @@ async function requireCareerAdmin(request) {
 async function isCareerAdmin(uid) {
   const snapshot = await getFirestore().collection("admins").doc(uid).get();
   return snapshot.exists && snapshot.data().admin === true;
+}
+
+async function recordDashboardAccess(request, granted) {
+  const uid = request.auth?.uid;
+  if (!uid) return;
+
+  const db = getFirestore();
+  const now = Timestamp.now();
+  const eventType = granted ? "granted" : "denied";
+  const rateLimitId = crypto.createHash("sha256")
+    .update(`${uid}:${eventType}`)
+    .digest("hex");
+  const rateLimitRef = db.collection("securityAccessRateLimits").doc(rateLimitId);
+  const dailyActivityRef = db.collection("securityDailyActivity")
+    .doc(getThalasseryDateKey(now.toDate()));
+
+  await db.runTransaction(async (transaction) => {
+    const rateLimitSnapshot = await transaction.get(rateLimitRef);
+    const lastRecordedAt = rateLimitSnapshot.data()?.lastRecordedAt?.toMillis?.() || 0;
+    if (lastRecordedAt > now.toMillis() - 5 * 60 * 1000) return;
+
+    transaction.set(rateLimitRef, { lastRecordedAt: now }, { merge: true });
+    transaction.set(dailyActivityRef, {
+      adminAccessGranted: FieldValue.increment(granted ? 1 : 0),
+      adminAccessDenied: FieldValue.increment(granted ? 0 : 1),
+      ...(granted ? {} : { lastDeniedAt: now }),
+      updatedAt: now
+    }, { merge: true });
+  });
 }
 
 function readFranchiseText(value, field, maxLength) {
@@ -1658,11 +1692,6 @@ exports.createRazorpayOrder = onCall(
   }
 );
 
-exports.testRazorpayConfig = require("firebase-functions/v2").https.onRequest(
-  { region: "asia-south1" },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
 /* ===== VERIFY AND FINALIZE PAYMENT ===== */
 exports.verifyPayment = onCall(
   {
@@ -2111,23 +2140,6 @@ exports.resendOrderEmail = require("firebase-functions/v2").https.onCall(
   }
 );
 
-/* 🧪 TEST FUNCTION */
-exports.testEmailConfig = require("firebase-functions/v2").https.onRequest(
-  { region: "asia-south1" },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
-// The callable createRazorpayOrder is the only supported payment-order endpoint.
-exports.createRazorpayOrderHttp = require("firebase-functions/v2").https.onRequest(
-  {
-    region: "asia-south1",
-    timeoutSeconds: 30,
-    memory: "256MiB",
-    maxInstances: 10
-  },
-  async (_req, res) => res.status(404).send("Not found")
-);
-
 /* ===== CLEANUP EXPIRED TEMP ORDERS ===== */
 exports.cleanupTempOrders = require("firebase-functions/v2").scheduler.onSchedule({
   schedule: "every 1 hours",
@@ -2449,8 +2461,34 @@ exports.getCareerApplications = onCall(async (request) => {
 });
 
 exports.checkAdminAccess = onCall(async (request) => {
-  await requireCareerAdmin(request);
+  if (!request.auth?.uid) {
+    throw new HttpsError("unauthenticated", "Sign in as an administrator to continue.");
+  }
+  if (!await isCareerAdmin(request.auth.uid)) {
+    await recordDashboardAccess(request, false);
+    throw new HttpsError("permission-denied", "Administrator access is required.");
+  }
+  await recordDashboardAccess(request, true);
   return { admin: true };
+});
+
+exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler.onSchedule({
+  schedule: "0 8 * * *",
+  timeZone: "Asia/Kolkata"
+}, async () => {
+  const { reportDate, periodStart, periodEnd } = getSecurityReportPeriod(new Date());
+  const activitySnapshot = await getFirestore()
+    .collection("securityDailyActivity")
+    .doc(reportDate)
+    .get();
+  const activity = activitySnapshot.data() || {};
+
+  await getFirestore().collection("securityReports").doc(reportDate).set({
+    ...buildDailySecurityReport({ reportDate, activity }),
+    generatedAt: FieldValue.serverTimestamp(),
+    periodStart: Timestamp.fromDate(periodStart),
+    periodEnd: Timestamp.fromDate(periodEnd)
+  });
 });
 
 exports.getFranchiseManagerAccess = onCall(async (request) => {
