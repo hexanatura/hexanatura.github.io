@@ -139,6 +139,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /securityReports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /securityDailyActivity/{date} {
+      allow read, write: if false;
+    }
+
+    match /securityAccessRateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
     // Products
     match /products/{productId} {
       allow read: if true;

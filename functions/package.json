@@ -8,7 +8,7 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "test:rules": "cd .. && firebase emulators:exec --project demo-security-audit --only firestore,storage \"npm --prefix functions run test:rules:unit\"",
-    "test:rules:unit": "node --test test/rules.test.js test/promo-reservations.test.js test/local-business.test.js"
+    "test:rules:unit": "node --test test/rules.test.js test/promo-reservations.test.js test/local-business.test.js test/security-report.test.js"
   },
   "engines": {
     "node": "22"
