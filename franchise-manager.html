@@ -220,6 +220,18 @@
             .brand-mark { width: 40px; height: 40px; }
             .top { align-items: center; margin-bottom: 16px; }
             .layout { grid-template-columns: 1fr; }
+            .tabs {
+                position: sticky;
+                top: env(safe-area-inset-top, 0px);
+                z-index: 15;
+                gap: 4px;
+                padding: 5px;
+                border: 1px solid #dbe3ec;
+                border-radius: 13px;
+                background: rgba(244, 247, 245, .97);
+                box-shadow: 0 6px 16px rgba(15, 23, 42, .08);
+            }
+            .tabs button { flex: 1 1 0; justify-content: center; min-height: 46px; padding: 8px 6px; }
             .auth-layout { grid-template-columns: 1fr; gap: 10px; align-content: start; }
             .auth-card, .card { padding: 15px; border-radius: 14px; }
             .auth-form { gap: 11px; }
