@@ -17,34 +17,6 @@ function addFavicon() {
     });
 }
 
-function debugFirebaseSetup() {
-    console.log('=== FIREBASE DEBUG INFO ===');
-    console.log('Firebase app initialized:', firebase.apps.length > 0);
-    console.log('Firebase app name:', firebase.apps[0]?.name || 'Not initialized');
-    console.log('Available Firebase modules:', {
-        auth: typeof firebase.auth,
-        firestore: typeof firebase.firestore,
-        functions: typeof firebase.functions,
-        app: typeof firebase.app
-    });
-    
-    if (typeof firebase.functions === 'function') {
-        try {
-            const functionsInstance = firebase.functions();
-            console.log('Functions instance created:', !!functionsInstance);
-            console.log('Functions region property:', functionsInstance.region);
-        } catch (e) {
-            console.error('Error creating functions instance:', e);
-        }
-    } else {
-        console.error('firebase.functions is not a function!');
-        console.error('Check: 1. compat SDK loaded, 2. Correct script order');
-    }
-}
-
-// Call this when page loads
-window.debugFirebaseSetup = debugFirebaseSetup;
-
 const firebaseConfig = {
     apiKey: "AIzaSyDuF6bdqprddsE871GuOablXPYqXI_HJxc",
     authDomain: "hexahoney-96aed.firebaseapp.com",
@@ -66,9 +38,8 @@ const db = firebase.firestore();
 let functions;
 try {
     functions = firebase.app().functions('asia-south1');
-    console.log('Firebase Functions initialized with region: asia-south1');
 } catch (error) {
-    console.error('Error initializing Firebase Functions:', error);
+    console.error('Firebase Functions could not be initialized:', error.code || 'unknown');
     functions = null;
 }
 
@@ -2301,7 +2272,7 @@ function showForgotView() {
 }
 
 loginBtn.addEventListener('click', () => {
-    const email = loginForm.querySelector('input[type="email"]').value;
+    const email = loginForm.querySelector('input[type="email"]').value.trim();
     const password = loginForm.querySelector('input[type="password"]').value;
     
     if (!email || !password) {
@@ -2324,14 +2295,20 @@ loginBtn.addEventListener('click', () => {
         alert('Login successful!');
     })
         .catch((error) => {
-            console.error("Error signing in:", error);
-            alert('Error signing in: ' + error.message);
+            console.error("Sign-in failed:", error.code || "unknown");
+            if (error.code === "auth/too-many-requests") {
+                alert("Too many sign-in attempts. Please wait before trying again.");
+            } else if (error.code === "auth/network-request-failed") {
+                alert("Unable to sign in right now. Check your connection and try again.");
+            } else {
+                alert("Email or password is incorrect. Please try again.");
+            }
         });
 });
 
 signupBtn.addEventListener('click', () => {
-    const name = signupForm.querySelector('input[type="text"]').value;
-    const email = signupForm.querySelector('input[type="email"]').value;
+    const name = signupForm.querySelector('input[type="text"]').value.trim();
+    const email = signupForm.querySelector('input[type="email"]').value.trim();
     const password = signupForm.querySelectorAll('input[type="password"]')[0].value;
     const confirmPassword = signupForm.querySelectorAll('input[type="password"]')[1].value;
     
@@ -2342,6 +2319,20 @@ signupBtn.addEventListener('click', () => {
     
     if (password !== confirmPassword) {
         alert('Passwords do not match');
+        return;
+    }
+
+    if (name.length > 100) {
+        alert('Please enter a name under 100 characters.');
+        return;
+    }
+
+    if (password.length < 12 ||
+        !/[A-Z]/.test(password) ||
+        !/[a-z]/.test(password) ||
+        !/[0-9]/.test(password) ||
+        !/[^A-Za-z0-9]/.test(password)) {
+        alert('Use at least 12 characters with uppercase and lowercase letters, a number, and a special character.');
         return;
     }
     
@@ -2373,13 +2364,19 @@ signupBtn.addEventListener('click', () => {
             alert('Account created successfully! Please check your email for verification.');
         })
         .catch((error) => {
-            console.error("Error creating account:", error);
-            alert('Error creating account: ' + error.message);
+            console.error("Account creation failed:", error.code || "unknown");
+            if (error.code === "auth/invalid-email") {
+                alert("Please enter a valid email address.");
+            } else if (error.code === "auth/too-many-requests") {
+                alert("Too many attempts. Please wait before trying again.");
+            } else {
+                alert("Could not create the account. Please check your details and try again.");
+            }
         });
 });
 
 resetBtn.addEventListener('click', () => {
-    const email = forgotForm.querySelector('input[type="email"]').value;
+    const email = forgotForm.querySelector('input[type="email"]').value.trim();
     
     if (!email) {
         alert('Please enter your email address');
@@ -2391,11 +2388,11 @@ resetBtn.addEventListener('click', () => {
             closeAllSidebars();
             overlay.classList.remove('active');
             document.body.style.overflow = 'auto';
-            alert('Password reset link sent to your email!');
+            alert('If an account exists for this email, password reset instructions will be sent.');
         })
         .catch((error) => {
-            console.error("Error sending reset email:", error);
-            alert('Error sending reset email: ' + error.message);
+            console.error("Password reset request failed:", error.code || "unknown");
+            alert('If an account exists for this email, password reset instructions will be sent.');
         });
 });
 
@@ -2428,7 +2425,6 @@ googleLoginBtn.addEventListener('click', () => {
                             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                             lastLoginAt: firebase.firestore.FieldValue.serverTimestamp()
                         });
-                        console.log("New user document created");
                     } else {
                         // Document exists - UPDATE it
                         await userRef.set({
@@ -2436,7 +2432,6 @@ googleLoginBtn.addEventListener('click', () => {
                             email: user.email,
                             lastLoginAt: firebase.firestore.FieldValue.serverTimestamp()
                         }, { merge: true });
-                        console.log("Existing user document updated");
                     }
                     
                     // Close modal
@@ -2468,11 +2463,11 @@ googleLoginBtn.addEventListener('click', () => {
                 } else if (error.code === 'auth/cancelled-popup-request') {
                     // User cancelled, no need to show error
                 } else {
-                    alert('Error with Google login: ' + error.message);
+                    alert('Could not sign in with Google. Please try again or use email and password.');
                 }
             });
     } catch (error) {
-        console.error("Error with Google login:", error);
+        console.error("Google sign-in could not be started:", error.code || "unknown");
         alert('Google login is not available in this environment. Please use email/password login instead.');
     }
 });

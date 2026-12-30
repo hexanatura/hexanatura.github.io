@@ -515,9 +515,9 @@
         showNotice("Job saved.");
         await loadOpenings();
       } catch (error) {
-        console.error("Job could not be saved:", error);
+        console.error("Job could not be saved:", error.code || "unknown");
         formStatus.dataset.error = "true";
-        formStatus.textContent = error.message || "The job could not be saved. Please try again.";
+        formStatus.textContent = "The job could not be saved. Check the details and try again.";
         formStatus.hidden = false;
       } finally {
         submitter.disabled = false;

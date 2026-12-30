@@ -1123,9 +1123,9 @@
                 this.renderAll();
                 this.showNotice(`${name} added as a stock location.`, "success");
             } catch (error) {
-                console.error("Location could not be saved.", error);
+                console.error("Location could not be saved:", error.code || "unknown");
                 const inlineError = document.getElementById("lb-location-error");
-                inlineError.textContent = error.message || "Location could not be saved.";
+                inlineError.textContent = "Location could not be saved. Check the details and try again.";
                 inlineError.hidden = false;
             } finally {
                 this.locationCreationInFlight = false;

@@ -1,0 +1,12 @@
+exclude:
+  - .firebase/
+  - .github/
+  - functions/
+  - node_modules/
+  - vendor/
+  - firebase.json
+  - firestore-debug.log
+  - firestore.indexes.json
+  - firestore.rules
+  - SECURITY_AUDIT_REPORT.md
+  - storage.rules

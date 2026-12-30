@@ -3208,8 +3208,8 @@ body {
             button.setAttribute("aria-label", "Phone notifications enabled");
             alert("Phone notifications are enabled on this device.");
         } catch (error) {
-            console.error("Manager push notification setup failed:", error);
-            alert(error.message || "Could not enable phone notifications.");
+            console.error("Manager push notification setup failed:", error.code || "unknown");
+            alert("Could not enable phone notifications. Check browser permissions and try again.");
         } finally {
             button.disabled = false;
         }
@@ -3624,10 +3624,15 @@ body {
                         flex-direction: column;
                         gap: 4px;
                     `;
-                    resultItem.innerHTML = `
-                        <div style="font-weight: 600; font-size: 0.9rem; color: var(--primary);">${result.title}</div>
-                        <div style="font-size: 0.8rem; color: var(--muted);">${result.subtitle}</div>
-                    `;
+                    const titleElement = document.createElement('div');
+                    titleElement.style.cssText = 'font-weight: 600; font-size: 0.9rem; color: var(--primary);';
+                    titleElement.textContent = result.title ?? '';
+
+                    const subtitleElement = document.createElement('div');
+                    subtitleElement.style.cssText = 'font-size: 0.8rem; color: var(--muted);';
+                    subtitleElement.textContent = result.subtitle ?? '';
+
+                    resultItem.replaceChildren(titleElement, subtitleElement);
 
                     resultItem.addEventListener('click', () => {
                         this.navigateToResult(result);
