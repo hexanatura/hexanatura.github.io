@@ -2475,13 +2475,8 @@ exports.checkAdminAccess = onCall(async (request) => {
 exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler.onSchedule({
   schedule: "0 8 * * *",
   timeZone: "Asia/Kolkata"
-}, async (event) => {
-  const scheduledAt = event.scheduleTime ? new Date(event.scheduleTime) : new Date();
-  if (Number.isNaN(scheduledAt.getTime())) {
-    throw new Error("The daily security report received an invalid schedule time.");
-  }
-
-  const { reportDate, periodStart, periodEnd } = getSecurityReportPeriod(scheduledAt);
+}, async () => {
+  const { reportDate, periodStart, periodEnd } = getSecurityReportPeriod(new Date());
   const activitySnapshot = await getFirestore()
     .collection("securityDailyActivity")
     .doc(reportDate)
