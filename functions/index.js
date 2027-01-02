@@ -28,6 +28,7 @@ const {
 } = require("./localBusinessReports");
 const {
   DEFAULT_MANAGER_PERMISSIONS,
+  isFranchiseStoreLocation,
   getFranchiseManagerPermissions,
   assertManagerPermissionDependencies,
   requireFranchiseLocationAccess
@@ -2623,7 +2624,7 @@ exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler
 exports.getFranchiseStoreOptions = onCall(async () => {
   const snapshot = await getFirestore().collection("localLocations").get();
   const locations = snapshot.docs
-    .filter(doc => doc.data().active !== false)
+    .filter(doc => doc.data().active !== false && isFranchiseStoreLocation(doc.data()))
     .map(doc => ({
       id: doc.id,
       name: readFranchiseText(doc.data().name, "franchise location name", 100)
@@ -2647,6 +2648,19 @@ exports.getFranchiseManagerAccess = onCall(async (request) => {
   if (managerSnapshot.exists) {
     const manager = managerSnapshot.data();
     if (manager.status === "active") {
+      if (typeof manager.locationId !== "string" ||
+          !/^[A-Za-z0-9_-]{1,128}$/.test(manager.locationId)) {
+        return { role: "franchiseManager", status: "disabled" };
+      }
+      const locationSnapshot = await getFirestore()
+        .collection("localLocations")
+        .doc(manager.locationId)
+        .get();
+      if (!locationSnapshot.exists ||
+          locationSnapshot.data().active === false ||
+          !isFranchiseStoreLocation(locationSnapshot.data())) {
+        return { role: "franchiseManager", status: "disabled" };
+      }
       if (request.data?.locationId &&
           request.data.locationId !== manager.locationId) {
         throw new HttpsError("permission-denied", "The selected store does not match this account's assigned store.");
@@ -2681,8 +2695,9 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
   const db = getFirestore();
   const locationRef = db.collection("localLocations").doc(locationId);
   const locationSnapshot = await locationRef.get();
-  if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
-    throw new HttpsError("failed-precondition", "Choose an active franchise location.");
+  if (!locationSnapshot.exists || locationSnapshot.data().active === false ||
+      !isFranchiseStoreLocation(locationSnapshot.data())) {
+    throw new HttpsError("failed-precondition", "Choose an active franchise store location. Main Office is admin-only.");
   }
   const locationName = readFranchiseText(locationSnapshot.data().name, "franchise location name", 100);
   let userRecord;
@@ -2786,8 +2801,9 @@ exports.updateFranchiseManagerAccount = onCall(async request => {
     throw new HttpsError("not-found", "This franchise manager account was not found.");
   }
   const locationSnapshot = await db.collection("localLocations").doc(locationId).get();
-  if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
-    throw new HttpsError("failed-precondition", "Choose an active franchise location.");
+  if (!locationSnapshot.exists || locationSnapshot.data().active === false ||
+      !isFranchiseStoreLocation(locationSnapshot.data())) {
+    throw new HttpsError("failed-precondition", "Choose an active franchise store location. Main Office is admin-only.");
   }
   const locationName = readFranchiseText(locationSnapshot.data().name, "franchise location name", 100);
   await assertManagerEmailAvailable(db, email, managerUid);

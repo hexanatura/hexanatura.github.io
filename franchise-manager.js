@@ -456,12 +456,11 @@
             );
         const existing = matches.find(location => location.active !== false) || matches[0];
         if (existing) {
-            if (existing.active === false) {
-                await existing.ref.update({
-                    active: true,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-            }
+            await existing.ref.set({
+                locationType: "mainOffice",
+                active: true,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
             return { id: existing.id, name: existing.name };
         }
 
@@ -473,6 +472,7 @@
         }
         await locationRef.set({
             name: "Main Office",
+            locationType: "mainOffice",
             active: true,
             createdBy: state.user.uid,
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -512,6 +512,7 @@
                     const select = byId("adminLocationSelect");
                     select.replaceChildren();
                     const hasMainOffice = locations.some(location =>
+                        location.locationType === "mainOffice" ||
                         String(location.name || "").trim().toLowerCase() === "main office");
                     byId("createMainOfficeButton").hidden = hasMainOffice;
 
@@ -541,7 +542,8 @@
                     const savedLocationId = localStorage.getItem("naturaFranchiseAdminLocation");
                     const selected = locations.find(location => location.id === state.access.locationId) ||
                         locations.find(location => location.id === savedLocationId) ||
-                        locations.find(location => String(location.name || "").trim().toLowerCase() === "main office") ||
+                        locations.find(location => location.locationType === "mainOffice" ||
+                            String(location.name || "").trim().toLowerCase() === "main office") ||
                         locations[0];
                     select.value = selected.id;
                     if (selected.id !== state.access.locationId) {

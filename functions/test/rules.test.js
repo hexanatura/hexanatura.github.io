@@ -60,6 +60,15 @@ before(async () => {
         locationId: "shop-two",
         locationName: "Shop Two"
       }),
+      db.doc("franchiseManagers/office-manager").set({
+        status: "active",
+        locationId: "main-office",
+        permissions: { canManageProducts: true, canViewStock: true }
+      }),
+      db.doc("franchiseManagers/legacy-office-manager").set({
+        status: "active",
+        locationId: "legacy-main-office"
+      }),
       db.doc("franchiseManagers/product-manager").set({
         status: "active",
         locationId: "shop-one",
@@ -95,6 +104,12 @@ before(async () => {
       }),
       db.doc("localLocations/shop-one").set({ name: "Shop One", active: true }),
       db.doc("localLocations/shop-two").set({ name: "Shop Two", active: true }),
+      db.doc("localLocations/main-office").set({
+        name: "Main Office",
+        locationType: "mainOffice",
+        active: true
+      }),
+      db.doc("localLocations/legacy-main-office").set({ name: "Main Office", active: true }),
       db.doc("localLocations/shop-one/products/shop-product").set({
         name: "Shop Honey",
         packSize: "250 g",
@@ -126,6 +141,15 @@ before(async () => {
         name: "Other Shop Honey",
         active: true,
         createdBy: "manager-two"
+      }),
+      db.doc("localLocations/main-office/products/office-upload").set({
+        name: "Office Honey",
+        packSize: "250 g",
+        pricePaise: 12000,
+        photoPath: "franchise-products/main-office/office-upload/photo.png",
+        photoUrl: "",
+        active: false,
+        createdBy: "office-manager"
       }),
       db.doc("localProducts/active-product").set({
         name: "Honey",
@@ -228,12 +252,17 @@ describe("Firestore security rules", () => {
   it("allows owner-approved managers without email verification only their assigned shop", async () => {
     const managerDb = environment.authenticatedContext("manager-one", { email_verified: false }).firestore();
     const otherManagerDb = environment.authenticatedContext("manager-two", { email_verified: true }).firestore();
+    const officeManagerDb = environment.authenticatedContext("office-manager").firestore();
+    const legacyOfficeManagerDb = environment.authenticatedContext("legacy-office-manager").firestore();
     const unprovisionedDb = environment.authenticatedContext("alice", { email_verified: false }).firestore();
     const disabledDb = environment.authenticatedContext("disabled-manager", { email_verified: true }).firestore();
     const restrictedDb = environment.authenticatedContext("restricted-manager").firestore();
 
     await assertSucceeds(managerDb.doc("localLocations/shop-one").get());
     await assertFails(managerDb.doc("localLocations/shop-two").get());
+    await assertFails(officeManagerDb.doc("localLocations/main-office").get());
+    await assertFails(officeManagerDb.doc("localLocations/main-office/products/office-upload").get());
+    await assertFails(legacyOfficeManagerDb.doc("localLocations/legacy-main-office").get());
     await assertSucceeds(managerDb.doc("localLocations/shop-one/stock/active-product").get());
     await assertFails(managerDb.doc("localLocations/shop-two/stock/active-product").get());
     await assertSucceeds(managerDb.doc("localLocations/shop-one/products/shop-product").get());
@@ -433,11 +462,14 @@ describe("Storage security rules", () => {
 
   it("scopes franchise product photo uploads to an incomplete product in the manager's shop", async () => {
     const managerStorage = environment.authenticatedContext("product-manager", { email_verified: false }).storage();
+    const officeManagerStorage = environment.authenticatedContext("office-manager").storage();
     const invalidManagerStorage = environment.authenticatedContext("invalid-manager").storage();
     const otherManagerStorage = environment.authenticatedContext("manager-two").storage();
     const ownPhoto = managerStorage.ref("franchise-products/shop-one/upload-product/photo.png");
     await assertSucceeds(ownPhoto.putString("aGVsbG8=", "base64", { contentType: "image/png" }));
     await assertSucceeds(ownPhoto.getDownloadURL());
+    await assertFails(officeManagerStorage.ref("franchise-products/main-office/office-upload/photo.png")
+      .putString("aGVsbG8=", "base64", { contentType: "image/png" }));
     await assertFails(otherManagerStorage.ref("franchise-products/shop-one/upload-product/other.png")
       .putString("aGVsbG8=", "base64", { contentType: "image/png" }));
     await assertFails(managerStorage.ref("franchise-products/shop-two/other-shop-product/photo.png")

@@ -17,6 +17,16 @@
     canManageProducts: false
   };
 
+  const isMainOfficeLocation = location =>
+    location?.locationType === "mainOffice" ||
+    String(location?.name || "").trim().toLowerCase() === "main office";
+  const isFranchiseStoreLocation = location =>
+    Boolean(location) &&
+    !isMainOfficeLocation(location) &&
+    (location?.locationType === undefined ||
+      location?.locationType === null ||
+      location?.locationType === "franchiseStore");
+
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
@@ -227,10 +237,13 @@
       this.view.innerHTML = views[this.activeView]();
     }
 
-    locationOptions(selected = "", includeInactive = false) {
-      const locations = this.locations.filter(location => includeInactive || location.active !== false);
+    locationOptions(selected = "", includeInactive = false, franchiseStoresOnly = false) {
+      const locations = this.locations.filter(location =>
+        (includeInactive || location.active !== false) &&
+        (!franchiseStoresOnly || isFranchiseStoreLocation(location))
+      );
       return `<option value="">Choose a location</option>${locations.map(location =>
-        `<option value="${escapeHtml(location.id)}" ${location.id === selected ? "selected" : ""}>${escapeHtml(location.name || "Unnamed location")}${location.active === false ? " (inactive)" : ""}</option>`
+        `<option value="${escapeHtml(location.id)}" ${location.id === selected ? "selected" : ""}>${escapeHtml(location.name || "Unnamed location")}${isMainOfficeLocation(location) ? " (admin-only)" : ""}${location.active === false ? " (inactive)" : ""}</option>`
       ).join("")}`;
     }
 
@@ -321,7 +334,7 @@
 
     renderReports() {
       const today = dateKeyInKolkata();
-      const locationFilter = `<div class="lba-field"><label for="lbaReportLocation">Store</label><select id="lbaReportLocation">${this.locationOptions(this.selectedLocationId, true)}</select></div>`;
+      const locationFilter = `<div class="lba-field"><label for="lbaReportLocation">Location</label><select id="lbaReportLocation">${this.locationOptions(this.selectedLocationId, true)}</select></div>`;
       const reports = this.reports.filter(report => !this.selectedLocationId || report.locationId === this.selectedLocationId);
       const rows = reports.map(report => `<tr><td>${escapeHtml(report.date || "-")}</td><td>${escapeHtml(report.locationName || report.locationId || "-")}</td>
         <td>${Number(report.transactionCount) || 0}</td><td>${formatMoney(report.grossRevenuePaise)}</td><td>${formatMoney(report.taxPaise)}</td>
@@ -345,17 +358,24 @@
     }
 
     renderTeam() {
+      const assignableLocations = this.locations.filter(location =>
+        location.active !== false && isFranchiseStoreLocation(location)
+      );
       const rows = this.managers.map(manager => {
         const location = this.locations.find(item => item.id === manager.locationId);
+        const needsReassignment = !location ||
+          location.active === false ||
+          !isFranchiseStoreLocation(location);
         return `<tr><td><strong>${escapeHtml(manager.displayName || "Manager")}</strong><div class="lba-muted">${escapeHtml(manager.email || "")}</div></td>
-          <td>${escapeHtml(location?.name || manager.locationName || "Unassigned")}</td><td><span class="lba-badge ${manager.status !== "active" ? "off" : ""}">${escapeHtml(manager.status || "unknown")}</span></td>
+          <td>${escapeHtml(location?.name || manager.locationName || "Unassigned")}${needsReassignment ? ' <span class="lba-badge off">Reassignment required</span>' : ""}</td><td><span class="lba-badge ${manager.status !== "active" || needsReassignment ? "off" : ""}">${needsReassignment ? "Needs reassignment" : escapeHtml(manager.status || "unknown")}</span></td>
           <td><div class="lba-inline">
             <button class="lba-button lba-secondary" data-action="edit-manager" data-id="${escapeHtml(manager.id)}">Edit access</button>
             <button class="lba-button ${manager.status === "active" ? "lba-danger" : "lba-primary"}" data-action="manager-status" data-id="${escapeHtml(manager.id)}" data-status="${manager.status === "active" ? "disabled" : "active"}">${manager.status === "active" ? "Disable" : "Enable"}</button>
             <button class="lba-button lba-danger" data-action="manager-remove" data-id="${escapeHtml(manager.id)}">Remove access</button>
           </div></td></tr>`;
       }).join("");
-      return `<div class="lba-inline" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">User management</h2><span class="lba-muted">Location-scoped accounts and explicit permissions.</span></div><button class="lba-button lba-primary" data-action="new-manager"><i class="fas fa-user-plus"></i> Add manager</button></div>
+      return `<div class="lba-inline" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">User management</h2><span class="lba-muted">Location-scoped accounts and explicit permissions.</span></div><button class="lba-button lba-primary" data-action="new-manager" ${assignableLocations.length ? "" : "disabled"}><i class="fas fa-user-plus"></i> Add manager</button></div>
+        ${assignableLocations.length ? "" : '<div class="lba-alert" style="margin-bottom:14px">Create an active Franchise Store in Settings before adding or reassigning manager accounts. Main Office is admin-only.</div>'}
         ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Manager</th><th>Location</th><th>Status</th><th>Access</th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No manager accounts are provisioned.")}`;
     }
 
@@ -363,15 +383,21 @@
       const rows = this.locations.map(location => {
         const reporting = location.reporting || {};
         return `<tr><td><strong>${escapeHtml(location.name || "Unnamed location")}</strong></td>
+          <td><span class="lba-badge ${isMainOfficeLocation(location) ? "off" : ""}">${isMainOfficeLocation(location) ? "Main Office - admin-only" : "Franchise Store"}</span></td>
           <td>${escapeHtml(location.address || "-")}</td>
           <td><span class="lba-badge ${location.active === false ? "off" : ""}">${location.active === false ? "Inactive" : "Active"}</span></td>
           <td><span class="lba-badge ${reporting.enabled ? "" : "off"}">${reporting.enabled ? "Enabled" : "Disabled"}</span> <span class="lba-muted">${escapeHtml(reporting.dailyReportTime || "08:00")} IST</span></td>
-          <td><div class="lba-inline"><button class="lba-button lba-secondary" data-action="edit-location" data-id="${escapeHtml(location.id)}">Edit store</button>
+          <td><div class="lba-inline"><button class="lba-button lba-secondary" data-action="edit-location" data-id="${escapeHtml(location.id)}">Edit location</button>
           <button class="lba-button lba-secondary" data-action="report-settings" data-id="${escapeHtml(location.id)}">Report schedule</button></div></td></tr>`;
       }).join("");
+      const currentUser = firebase.auth().currentUser;
+      const hasMainOffice = this.locations.some(isMainOfficeLocation);
       return `<div class="lba-grid">
-        <section class="lba-card lba-col-12"><div class="lba-inline" style="justify-content:space-between"><div><h2>Stores and locations</h2><p class="lba-muted">Create store names here, then assign each franchise login to a store in User Management.</p></div><button class="lba-button lba-primary" data-action="add-location"><i class="fas fa-plus"></i> Add store</button></div>
-          ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Store</th><th>Address</th><th>Status</th><th>Daily report</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No stores have been created.")}</section>
+        <section class="lba-card lba-col-12"><h2>Owner / Admin account</h2>
+          <p><strong>${escapeHtml(currentUser?.email || "Signed-in administrator")}</strong></p>
+          <p class="lba-muted">This account has full access to every tab and location. It is separate from Main Office, which is an inventory location and never an owner or administrator account.</p></section>
+        <section class="lba-card lba-col-12"><div class="lba-inline" style="justify-content:space-between"><div><h2>Locations</h2><p class="lba-muted">Main Office is admin-only. Franchise managers can be assigned only to active Franchise Stores.</p></div><div class="lba-inline">${hasMainOffice ? "" : '<button class="lba-button lba-secondary" data-action="setup-main-office"><i class="fas fa-building"></i> Set up Main Office</button>'}<button class="lba-button lba-primary" data-action="add-location"><i class="fas fa-plus"></i> Add location</button></div></div>
+          ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Location</th><th>Type</th><th>Address</th><th>Status</th><th>Daily report</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No locations exist yet. Set up Main Office or add a Franchise Store.")}</section>
         <section class="lba-card lba-col-12"><h2>Daily reporting</h2>
           <p>Reports summarize the previous business day. The schedule uses India Standard Time and checks locations every five minutes. Each run is saved with a revision history; reports do not send per-sale notifications.</p></section>
         <section class="lba-card lba-col-12"><h2>Data boundaries</h2><p class="lba-muted">Local catalog, sales, transfers and reports are separate from online products and orders. Staff access is limited to the assigned location and permissions.</p></section>
@@ -439,6 +465,7 @@
         if (action === "edit-product") return this.openProductForm(this.products.find(item => item.id === button.dataset.id));
         if (action === "archive-product") return this.archiveProduct(button.dataset.id);
         if (action === "add-location") return this.openLocationForm();
+        if (action === "setup-main-office") return this.openLocationForm(null, "mainOffice");
         if (action === "edit-location") return this.openLocationForm(this.locations.find(item => item.id === button.dataset.id));
         if (action === "report-settings") return this.openReportSettings(this.locations.find(item => item.id === button.dataset.id));
         if (action === "adjust-stock") return this.openStockForm(button.dataset.id);
@@ -490,9 +517,15 @@
       </form>`);
     }
 
-    openLocationForm(location = null) {
+    openLocationForm(location = null, locationType = "franchiseStore") {
+      const savedType = isMainOfficeLocation(location) ? "mainOffice" :
+        location?.locationType || locationType;
       this.openModal(location ? "Edit location" : "Add location", `<form class="lba-form" data-form="location" data-id="${escapeHtml(location?.id || "")}">
-        <div class="lba-field"><label>Location name<input name="name" maxlength="100" required value="${escapeHtml(location?.name || "")}"></label></div>
+        <div class="lba-field full"><label>Location type<select name="locationType" required>
+          <option value="mainOffice" ${savedType === "mainOffice" ? "selected" : ""}>Main Office (admin-only)</option>
+          <option value="franchiseStore" ${savedType !== "mainOffice" ? "selected" : ""}>Franchise Store (manager access can be assigned)</option>
+        </select></label><span class="lba-muted">This setting does not grant admin access. Only the separate Owner/Admin account can manage all locations. Main Office must be named exactly "Main Office".</span></div>
+        <div class="lba-field"><label>Location name<input name="name" maxlength="100" required value="${escapeHtml(location?.name || (savedType === "mainOffice" ? "Main Office" : ""))}"></label></div>
         <div class="lba-field"><label>Phone<input name="phone" maxlength="40" value="${escapeHtml(location?.phone || "")}"></label></div>
         <div class="lba-field full"><label>Address<textarea name="address" maxlength="300">${escapeHtml(location?.address || "")}</textarea></label></div>
         <div class="lba-field"><label>Default tax rate (%)<input name="taxRate" type="number" min="0" max="100" step="0.01" value="${((location?.taxRateBps || 0) / 100).toFixed(2)}"></label></div>
@@ -527,13 +560,16 @@
     }
 
     openManagerForm(manager = null) {
-      if (!this.locations.some(location => location.active !== false)) throw new Error("Create an active location before adding a manager.");
+      const assignableLocations = this.locations.filter(location =>
+        location.active !== false && isFranchiseStoreLocation(location)
+      );
+      if (!manager && !assignableLocations.length) throw new Error("Create an active Franchise Store before adding a manager. Main Office is admin-only.");
       const permissions = manager?.permissions || DEFAULT_MANAGER_PERMISSIONS;
       const permissionFields = PERMISSIONS.map(([key, label]) => `<label class="lba-check"><input name="${key}" type="checkbox" ${(manager ? permissions[key] === true : key !== "canManageProducts") ? "checked" : ""}> ${escapeHtml(label)}</label>`).join("");
       this.openModal(manager ? "Edit store access" : "Create store access", `<form class="lba-form" data-form="${manager ? "managerEdit" : "manager"}" data-id="${escapeHtml(manager?.id || "")}">
         <div class="lba-field"><label>Manager name<input name="displayName" maxlength="100" required value="${escapeHtml(manager?.displayName || "")}"></label></div>
         <div class="lba-field"><label>Login email<input name="email" type="email" maxlength="254" required value="${escapeHtml(manager?.email || "")}"></label></div>
-        <div class="lba-field full"><label>Store<select name="locationId" required>${this.locationOptions(manager?.locationId || "")}</select></label></div>
+        <div class="lba-field full"><label>Franchise Store<select name="locationId" required>${this.locationOptions(manager?.locationId || "", false, true)}</select></label><span class="lba-muted">Managers cannot access Main Office.</span></div>
         <div class="lba-field full"><label>${manager ? "New password (optional)" : "Password for this user"}<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" ${manager ? "" : "required"}></label>
           <span class="lba-muted">${manager ? "Leave blank to keep the current password. Existing passwords are never shown." : "Use at least 8 characters. This password is not saved in the admin database."}</span></div>
         <div class="lba-field full"><label>Permissions</label><div class="lba-checks">${permissionFields}</div><span class="lba-muted">Stock or product management requires View stock.</span></div>
@@ -653,11 +689,31 @@
 
     async saveLocation(id, data) {
       const locationId = id || `loc_${makeId()}`;
+      const name = data.name.trim();
+      const locationType = data.locationType;
+      if (!name) throw new Error("Enter a location name.");
+      if (!["mainOffice", "franchiseStore"].includes(locationType)) throw new Error("Choose a valid location type.");
+      const isOffice = locationType === "mainOffice";
+      if (name.toLowerCase() === "main office" && !isOffice) {
+        throw new Error("Use the Main Office location type for a location named Main Office.");
+      }
+      if (isOffice && name.toLowerCase() !== "main office") {
+        throw new Error("The Main Office location must be named Main Office.");
+      }
+      if (isOffice && this.locations.some(location =>
+        location.id !== locationId && isMainOfficeLocation(location)
+      )) {
+        throw new Error("A Main Office location already exists.");
+      }
+      if (isOffice && this.managers.some(manager => manager.locationId === locationId)) {
+        throw new Error("Reassign all managers to a Franchise Store before making this location admin-only.");
+      }
       const taxRateBps = Math.round(Number(data.taxRate || 0) * 100);
       if (!Number.isSafeInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 10000) throw new Error("Tax must be between 0% and 100%.");
       const existing = this.locations.find(location => location.id === locationId);
       await window.db.collection("localLocations").doc(locationId).set({
-        name: data.name.trim(),
+        name,
+        locationType,
         phone: data.phone.trim(),
         address: data.address.trim(),
         taxRateBps,

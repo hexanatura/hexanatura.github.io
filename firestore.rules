@@ -23,9 +23,17 @@ service cloud.firestore {
         get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
     }
 
+    function isFranchiseStoreLocation(locationId) {
+      return exists(/databases/$(database)/documents/localLocations/$(locationId)) &&
+        get(/databases/$(database)/documents/localLocations/$(locationId)).data.get('locationType', 'franchiseStore') == 'franchiseStore' &&
+        get(/databases/$(database)/documents/localLocations/$(locationId)).data.get('name', '') != 'Main Office' &&
+        get(/databases/$(database)/documents/localLocations/$(locationId)).data.get('active', true) != false;
+    }
+
     function managesLocation(locationId) {
       return isActiveFranchiseManager() &&
-        get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
+        get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId &&
+        isFranchiseStoreLocation(locationId);
     }
 
     function hasFranchisePermission(permission) {

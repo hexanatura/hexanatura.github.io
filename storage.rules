@@ -13,9 +13,17 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.status == 'active';
     }
 
+    function isFranchiseStoreLocation(locationId) {
+      return firestore.exists(/databases/(default)/documents/localLocations/$(locationId)) &&
+        firestore.get(/databases/(default)/documents/localLocations/$(locationId)).data.get('locationType', 'franchiseStore') == 'franchiseStore' &&
+        firestore.get(/databases/(default)/documents/localLocations/$(locationId)).data.get('name', '') != 'Main Office' &&
+        firestore.get(/databases/(default)/documents/localLocations/$(locationId)).data.get('active', true) != false;
+    }
+
     function managesLocation(locationId) {
       return isActiveFranchiseManager() &&
-        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId &&
+        isFranchiseStoreLocation(locationId);
     }
 
     function canManageFranchiseProducts() {

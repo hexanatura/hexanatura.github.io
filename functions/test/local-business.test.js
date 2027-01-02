@@ -16,6 +16,7 @@ const {
 } = require("../localBusiness");
 const {
   assertManagerPermissionDependencies,
+  isFranchiseStoreLocation,
   getFranchiseManagerPermissions,
   requireFranchiseLocationAccess
 } = require("../franchiseAuthorization");
@@ -85,6 +86,14 @@ test("stock and product management permissions require stock visibility", () => 
   );
 });
 
+test("only franchise store locations are eligible for manager access", () => {
+  assert.equal(isFranchiseStoreLocation({ name: "North Store" }), true);
+  assert.equal(isFranchiseStoreLocation({ name: "Legacy Store", locationType: "franchiseStore" }), true);
+  assert.equal(isFranchiseStoreLocation({ name: "Main Office", locationType: "mainOffice" }), false);
+  assert.equal(isFranchiseStoreLocation({ name: "main office" }), false);
+  assert.equal(isFranchiseStoreLocation({ name: "Unknown", locationType: "unrecognized" }), false);
+});
+
 before(async () => {
   testEnvironment = await testEnvironmentPromise;
   await testEnvironment.withSecurityRulesDisabled(async context => {
@@ -102,10 +111,16 @@ test("callable authorization enforces dashboard-provisioned managers' assigned l
   const activeRef = db.collection("franchiseManagers").doc("authorized-manager");
   const disabledRef = db.collection("franchiseManagers").doc("disabled-manager");
   const restrictedRef = db.collection("franchiseManagers").doc("callable-restricted-manager");
-  createdRefs.push(activeRef, disabledRef, restrictedRef);
+  const officeManagerRef = db.collection("franchiseManagers").doc("office-manager");
+  const assignedLocationRef = db.collection("localLocations").doc("assigned-shop");
+  const officeLocationRef = db.collection("localLocations").doc("admin-only-office");
+  createdRefs.push(activeRef, disabledRef, restrictedRef, officeManagerRef, assignedLocationRef, officeLocationRef);
   await Promise.all([
     activeRef.set({ status: "active", locationId: "assigned-shop" }),
     disabledRef.set({ status: "disabled", locationId: "assigned-shop" }),
+    officeManagerRef.set({ status: "active", locationId: "admin-only-office" }),
+    assignedLocationRef.set({ name: "Assigned Store", locationType: "franchiseStore", active: true }),
+    officeLocationRef.set({ name: "Main Office", locationType: "mainOffice", active: true }),
     restrictedRef.set({
       status: "active",
       locationId: "assigned-shop",
@@ -131,6 +146,15 @@ test("callable authorization enforces dashboard-provisioned managers' assigned l
       db,
       uid: "authorized-manager",
       locationId: "another-shop",
+      isAdmin: false
+    }),
+    error => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    requireFranchiseLocationAccess({
+      db,
+      uid: "office-manager",
+      locationId: "admin-only-office",
       isAdmin: false
     }),
     error => error.code === "permission-denied"

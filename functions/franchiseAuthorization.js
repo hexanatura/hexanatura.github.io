@@ -9,6 +9,15 @@ const DEFAULT_MANAGER_PERMISSIONS = Object.freeze({
   canManageProducts: false
 });
 
+function isFranchiseStoreLocation(location) {
+  if (!location || String(location.name || "").trim().toLowerCase() === "main office") {
+    return false;
+  }
+  return location.locationType === undefined ||
+    location.locationType === null ||
+    location.locationType === "franchiseStore";
+}
+
 function getFranchiseManagerPermissions(manager) {
   if (!manager?.permissions || typeof manager.permissions !== "object") {
     return { ...DEFAULT_MANAGER_PERMISSIONS };
@@ -48,6 +57,12 @@ async function requireFranchiseLocationAccess({ db, uid, locationId, isAdmin, pe
   if (manager.locationId !== locationId) {
     throw new HttpsError("permission-denied", "You can only access your assigned franchise.");
   }
+  const locationSnapshot = await db.collection("localLocations").doc(locationId).get();
+  if (!locationSnapshot.exists ||
+      locationSnapshot.data().active === false ||
+      !isFranchiseStoreLocation(locationSnapshot.data())) {
+    throw new HttpsError("permission-denied", "Manager access is limited to active franchise store locations.");
+  }
   if (permission && !getFranchiseManagerPermissions(manager)[permission]) {
     throw new HttpsError("permission-denied", "Your franchise account is not permitted to perform this action.");
   }
@@ -55,6 +70,7 @@ async function requireFranchiseLocationAccess({ db, uid, locationId, isAdmin, pe
 
 module.exports = {
   DEFAULT_MANAGER_PERMISSIONS,
+  isFranchiseStoreLocation,
   getFranchiseManagerPermissions,
   assertManagerPermissionDependencies,
   requireFranchiseLocationAccess
