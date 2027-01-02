@@ -57,7 +57,33 @@
           },
           {
             "key": "X-Robots-Tag",
-            "value": "noindex, nofollow"
+            "value": "noindex, nofollow, noarchive, nosnippet"
+          }
+        ]
+      },
+      {
+        "source": "/franchise-pos.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow, noarchive, nosnippet"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      },
+      {
+        "source": "/local-business-admin.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow, noarchive, nosnippet"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
           }
         ]
       },
@@ -140,19 +166,6 @@
         ]
       },
       {
-        "source": "/franchise-manager.html",
-        "headers": [
-          {
-            "key": "X-Robots-Tag",
-            "value": "noindex, nofollow"
-          },
-          {
-            "key": "Cache-Control",
-            "value": "no-store"
-          }
-        ]
-      },
-      {
         "source": "/promo-codes.html",
         "headers": [
           {
@@ -179,7 +192,7 @@
         ]
       },
       {
-        "source": "/local-business.html",
+        "source": "/product-stock.html",
         "headers": [
           {
             "key": "X-Robots-Tag",
@@ -192,7 +205,7 @@
         ]
       },
       {
-        "source": "/product-stock.html",
+        "source": "/local-business-admin.html",
         "headers": [
           {
             "key": "X-Robots-Tag",
@@ -207,8 +220,14 @@
     ]
   },
   "emulators": {
+    "auth": {
+      "port": 9099
+    },
     "firestore": {
       "port": 8080
+    },
+    "functions": {
+      "port": 5001
     },
     "storage": {
       "port": 9199

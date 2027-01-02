@@ -8,11 +8,17 @@ const { after, before, test } = require("node:test");
 const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
 const {
   completeLocalSale,
+  createLocalStockTransfer,
   initializeLocationProductCatalog,
+  processLocalStockTransfer,
   recordDailyStockSnapshot,
   recordLocalStockMovement
 } = require("../localBusiness");
-const { requireFranchiseLocationAccess } = require("../franchiseAuthorization");
+const {
+  assertManagerPermissionDependencies,
+  getFranchiseManagerPermissions,
+  requireFranchiseLocationAccess
+} = require("../franchiseAuthorization");
 const {
   assertManagerEmailAvailable,
   removeFranchiseManagerProfile
@@ -32,6 +38,53 @@ const db = getFirestore(app);
 const createdRefs = [];
 let testEnvironment;
 
+test("stock and product management permissions require stock visibility", () => {
+  const malformedProfilePermissions = getFranchiseManagerPermissions({
+    permissions: {
+      canSell: false,
+      canViewStock: false,
+      canManageStock: true,
+      canViewSales: false,
+      canViewReports: false,
+      canManageProducts: true
+    }
+  });
+  assert.equal(malformedProfilePermissions.canManageStock, false);
+  assert.equal(malformedProfilePermissions.canManageProducts, false);
+  assert.throws(
+    () => assertManagerPermissionDependencies({
+      canSell: false,
+      canViewStock: false,
+      canManageStock: true,
+      canViewSales: false,
+      canViewReports: false,
+      canManageProducts: false
+    }),
+    error => error.code === "invalid-argument"
+  );
+  assert.throws(
+    () => assertManagerPermissionDependencies({
+      canSell: false,
+      canViewStock: false,
+      canManageStock: false,
+      canViewSales: false,
+      canViewReports: false,
+      canManageProducts: true
+    }),
+    error => error.code === "invalid-argument"
+  );
+  assert.doesNotThrow(
+    () => assertManagerPermissionDependencies({
+      canSell: false,
+      canViewStock: true,
+      canManageStock: true,
+      canViewSales: false,
+      canViewReports: false,
+      canManageProducts: true
+    })
+  );
+});
+
 before(async () => {
   testEnvironment = await testEnvironmentPromise;
   await testEnvironment.withSecurityRulesDisabled(async context => {
@@ -48,17 +101,24 @@ after(async () => {
 test("callable authorization enforces dashboard-provisioned managers' assigned location", async () => {
   const activeRef = db.collection("franchiseManagers").doc("authorized-manager");
   const disabledRef = db.collection("franchiseManagers").doc("disabled-manager");
-  createdRefs.push(activeRef, disabledRef);
+  const restrictedRef = db.collection("franchiseManagers").doc("callable-restricted-manager");
+  createdRefs.push(activeRef, disabledRef, restrictedRef);
   await Promise.all([
     activeRef.set({ status: "active", locationId: "assigned-shop" }),
-    disabledRef.set({ status: "disabled", locationId: "assigned-shop" })
+    disabledRef.set({ status: "disabled", locationId: "assigned-shop" }),
+    restrictedRef.set({
+      status: "active",
+      locationId: "assigned-shop",
+      permissions: { canSell: true, canManageStock: false }
+    })
   ]);
 
   await requireFranchiseLocationAccess({
     db,
     uid: "authorized-manager",
     locationId: "assigned-shop",
-    isAdmin: false
+    isAdmin: false,
+    permission: "canSell"
   });
   await requireFranchiseLocationAccess({
     db,
@@ -72,6 +132,23 @@ test("callable authorization enforces dashboard-provisioned managers' assigned l
       uid: "authorized-manager",
       locationId: "another-shop",
       isAdmin: false
+    }),
+    error => error.code === "permission-denied"
+  );
+  await requireFranchiseLocationAccess({
+    db,
+    uid: "callable-restricted-manager",
+    locationId: "assigned-shop",
+    isAdmin: false,
+    permission: "canSell"
+  });
+  await assert.rejects(
+    requireFranchiseLocationAccess({
+      db,
+      uid: "callable-restricted-manager",
+      locationId: "assigned-shop",
+      isAdmin: false,
+      permission: "canManageStock"
     }),
     error => error.code === "permission-denied"
   );
@@ -112,6 +189,7 @@ test("manager email creation rejects duplicate profiles without case sensitivity
     assertManagerEmailAvailable(db, "legacy.manager@example.com"),
     error => error.code === "already-exists"
   );
+  await assertManagerEmailAvailable(db, "SHOP.MANAGER@example.com", existingRef.id);
   await assertManagerEmailAvailable(db, "another.manager@example.com");
 });
 
@@ -188,6 +266,114 @@ test("local sale transaction prevents overselling and deduplicates retries", asy
   createdRefs.push(...movements.docs.map(doc => doc.ref), db.collection("localSales").doc(successfulSaleId));
 });
 
+test("local sale validates split payments against server-priced tax and binds retries to the request", async () => {
+  const suffix = crypto.randomBytes(8).toString("hex");
+  const locationId = `tax-shop-${suffix}`;
+  const productId = `tax-honey-${suffix}`;
+  const saleId = `tax-sale-${suffix}`;
+  const locationRef = db.collection("localLocations").doc(locationId);
+  const productRef = db.collection("localProducts").doc(productId);
+  const stockRef = locationRef.collection("stock").doc(productId);
+  const saleRef = db.collection("localSales").doc(saleId);
+  createdRefs.push(locationRef, productRef, stockRef, saleRef);
+  await Promise.all([
+    locationRef.set({ name: "Tax Shop", active: true, taxRateBps: 500 }),
+    productRef.set({ name: "Honey", packSize: "100 g", pricePaise: 1000, active: true }),
+    stockRef.set({ balance: 4 })
+  ]);
+
+  const data = {
+    saleId,
+    locationId,
+    items: [{ productId, quantity: 2 }],
+    paymentMethod: "split",
+    paymentBreakdown: [
+      { method: "cash", amountPaise: 1200 },
+      { method: "upi", amountPaise: 900 }
+    ]
+  };
+  const sale = await completeLocalSale({
+    db,
+    uid: "manager",
+    email: "manager@example.test",
+    data
+  });
+  assert.equal(sale.subtotalPaise, 2000);
+  assert.equal(sale.taxPaise, 100);
+  assert.equal(sale.totalPaise, 2100);
+  assert.deepEqual(sale.paymentBreakdown, data.paymentBreakdown);
+  assert.equal((await stockRef.get()).data().balance, 2);
+
+  await assert.rejects(
+    completeLocalSale({
+      db,
+      uid: "manager",
+      email: "manager@example.test",
+      data: {
+        ...data,
+        paymentBreakdown: [
+          { method: "cash", amountPaise: 1199 },
+          { method: "upi", amountPaise: 901 }
+        ]
+      }
+    }),
+    error => error.code === "already-exists"
+  );
+  await assert.rejects(
+    completeLocalSale({
+      db,
+      uid: "manager",
+      email: "manager@example.test",
+      data: {
+        ...data,
+        saleId: `bad-sale-${suffix}`,
+        paymentBreakdown: [{ method: "cash", amountPaise: 2000 }]
+      }
+    }),
+    error => error.code === "invalid-argument"
+  );
+});
+
+test("local sale uses a product tax override when one is configured", async () => {
+  const suffix = crypto.randomBytes(8).toString("hex");
+  const locationId = `product-tax-shop-${suffix}`;
+  const productId = `product-tax-honey-${suffix}`;
+  const saleId = `product-tax-sale-${suffix}`;
+  const locationRef = db.collection("localLocations").doc(locationId);
+  const productRef = db.collection("localProducts").doc(productId);
+  const stockRef = locationRef.collection("stock").doc(productId);
+  const saleRef = db.collection("localSales").doc(saleId);
+  createdRefs.push(locationRef, productRef, stockRef, saleRef);
+  await Promise.all([
+    locationRef.set({ name: "Product Tax Shop", active: true, taxRateBps: 500 }),
+    productRef.set({
+      name: "Tax Honey",
+      packSize: "100 g",
+      pricePaise: 1000,
+      taxRateBps: 1200,
+      active: true
+    }),
+    stockRef.set({ balance: 3 })
+  ]);
+
+  const sale = await completeLocalSale({
+    db,
+    uid: "manager",
+    email: "manager@example.test",
+    data: {
+      saleId,
+      locationId,
+      items: [{ productId, quantity: 2 }],
+      paymentMethod: "cash"
+    }
+  });
+
+  assert.equal(sale.subtotalPaise, 2000);
+  assert.equal(sale.taxPaise, 240);
+  assert.equal(sale.totalPaise, 2240);
+  assert.equal(sale.items[0].taxRateBps, 1200);
+});
+
 test("shop-only products are priced and stocked independently from the shared catalog", async () => {
   const suffix = crypto.randomBytes(8).toString("hex");
   const locationId = `shop-${suffix}`;
@@ -232,7 +418,8 @@ test("shop-only products are priced and stocked independently from the shared ca
       locationId,
       productId,
       type: "received",
-      quantity: 4
+      quantity: 4,
+      reason: "Opening delivery"
     }
   });
   assert.equal(received.productSource, "shop");
@@ -353,7 +540,8 @@ test("physical counts set stock and receipts add to it exactly once", async () =
       locationId,
       productId,
       type: "count",
-      quantity: 18
+      quantity: 18,
+      reason: "Morning physical count"
     }
   });
   assert.equal(counted.quantityDelta, 0);
@@ -368,7 +556,8 @@ test("physical counts set stock and receipts add to it exactly once", async () =
       locationId,
       productId,
       type: "count",
-      quantity: 17
+      quantity: 17,
+      reason: "Corrected physical count"
     }
   });
   const received = await recordLocalStockMovement({
@@ -380,7 +569,8 @@ test("physical counts set stock and receipts add to it exactly once", async () =
       locationId,
       productId,
       type: "received",
-      quantity: 5
+      quantity: 5,
+      reason: "Supplier delivery"
     }
   });
   assert.equal(received.previousBalance, 17);
@@ -395,15 +585,66 @@ test("physical counts set stock and receipts add to it exactly once", async () =
       locationId,
       productId,
       type: "received",
-      quantity: 5
+      quantity: 5,
+      reason: "Supplier delivery"
     }
   });
   assert.equal(duplicateReceipt.alreadyRecorded, true);
   assert.equal((await stockRef.get()).data().balance, 22);
+  await assert.rejects(
+    recordLocalStockMovement({
+      db,
+      uid: "admin",
+      email: "admin@example.test",
+      data: {
+        movementId: `received-${suffix}`,
+        locationId,
+        productId,
+        type: "received",
+        quantity: 6,
+        reason: "Changed after an uncertain request"
+      }
+    }),
+    error => error.code === "already-exists"
+  );
+  const damaged = await recordLocalStockMovement({
+    db,
+    uid: "admin",
+    email: "admin@example.test",
+    data: {
+      movementId: `damaged-${suffix}`,
+      locationId,
+      productId,
+      type: "damaged",
+      quantity: 2,
+      reason: "Damaged packaging"
+    }
+  });
+  assert.equal(damaged.previousBalance, 22);
+  assert.equal(damaged.newBalance, 20);
+  assert.equal(damaged.reason, "Damaged packaging");
+  await assert.rejects(
+    recordLocalStockMovement({
+      db,
+      uid: "admin",
+      email: "admin@example.test",
+      data: {
+        movementId: `over-damaged-${suffix}`,
+        locationId,
+        productId,
+        type: "damaged",
+        quantity: 21,
+        reason: "Invalid damage count"
+      }
+    }),
+    error => error.code === "failed-precondition"
+  );
   createdRefs.push(
     db.collection("localStockMovements").doc(`count-${suffix}`),
     db.collection("localStockMovements").doc(`adjust-${suffix}`),
-    db.collection("localStockMovements").doc(`received-${suffix}`)
+    db.collection("localStockMovements").doc(`received-${suffix}`),
+    db.collection("localStockMovements").doc(`damaged-${suffix}`),
+    db.collection("localStockMovements").doc(`over-damaged-${suffix}`)
   );
 });
 
@@ -497,4 +738,65 @@ test("shop sales reduce only that shop's local stock, not office or online stock
   const saleMovements = await db.collection("localStockMovements").where("saleId", "==", saleId).get();
   assert.equal(saleMovements.size, 1);
   createdRefs.push(...saleMovements.docs.map(doc => doc.ref));
+});
+
+test("stock transfers dispatch and receive atomically and ignore duplicate transitions", async () => {
+  const suffix = crypto.randomBytes(8).toString("hex");
+  const sourceId = `transfer-source-${suffix}`;
+  const destinationId = `transfer-destination-${suffix}`;
+  const productId = `transfer-honey-${suffix}`;
+  const transferId = `transfer-${suffix}`;
+  const sourceRef = db.collection("localLocations").doc(sourceId);
+  const destinationRef = db.collection("localLocations").doc(destinationId);
+  const productRef = db.collection("localProducts").doc(productId);
+  const sourceStockRef = sourceRef.collection("stock").doc(productId);
+  const destinationStockRef = destinationRef.collection("stock").doc(productId);
+  const transferRef = db.collection("localStockTransfers").doc(transferId);
+  createdRefs.push(sourceRef, destinationRef, productRef, sourceStockRef, destinationStockRef, transferRef);
+  await Promise.all([
+    sourceRef.set({ name: "Source", active: true }),
+    destinationRef.set({ name: "Destination", active: true }),
+    productRef.set({ name: "Honey", packSize: "500 g", active: true }),
+    sourceStockRef.set({ balance: 5 }),
+    destinationStockRef.set({ balance: 2 })
+  ]);
+  const request = {
+    transferId,
+    sourceLocationId: sourceId,
+    destinationLocationId: destinationId,
+    reference: `REF-${suffix}`,
+    items: [{ productId, quantity: 3 }]
+  };
+  const firstCreate = await createLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: request
+  });
+  const retryCreate = await createLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: request
+  });
+  assert.equal(firstCreate.status, "pending");
+  assert.equal(retryCreate.alreadyRecorded, true);
+
+  const dispatch = await processLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: { transferId, action: "dispatch" }
+  });
+  const duplicateDispatch = await processLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: { transferId, action: "dispatch" }
+  });
+  assert.equal(dispatch.status, "dispatched");
+  assert.equal(duplicateDispatch.alreadyProcessed, true);
+  assert.equal((await sourceStockRef.get()).data().balance, 2);
+  assert.equal((await destinationStockRef.get()).data().balance, 2);
+
+  const receive = await processLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: { transferId, action: "receive" }
+  });
+  const duplicateReceive = await processLocalStockTransfer({
+    db, uid: "admin", email: "admin@example.test", data: { transferId, action: "receive" }
+  });
+  assert.equal(receive.status, "received");
+  assert.equal(duplicateReceive.alreadyProcessed, true);
+  assert.equal((await destinationStockRef.get()).data().balance, 5);
+  const movements = await db.collection("localStockMovements").where("transferId", "==", transferId).get();
+  assert.equal(movements.size, 2);
+  createdRefs.push(...movements.docs.map(doc => doc.ref));
 });

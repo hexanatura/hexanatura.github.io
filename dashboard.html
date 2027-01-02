@@ -6,8 +6,7 @@
   
   <!-- ====== SEO META TAGS ====== -->
   <title>Dashboard - Natura Honey</title>
-  <meta name="robots" content="noindex, nofollow">
-  <link rel="canonical" href="https://www.hexahoney.in/dashboard.html">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
   <link rel="manifest" href="/dashboard.webmanifest">
   <meta name="theme-color" content="#166534">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -580,12 +579,98 @@ body {
     box-sizing: border-box;
 }
 
-/* Fix search results dropdown */
+/* Keep dashboard pickers anchored to their controls and usable on small screens. */
 .search-results {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    z-index: 1400;
+    box-sizing: border-box;
     max-width: calc(100vw - 32px);
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
+    width: 100%;
+    max-height: min(420px, calc(100dvh - 24px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: var(--shadow-lg);
+}
+
+.search-results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--primary);
+    font-weight: 650;
+}
+
+.search-results-query {
+    max-width: 55%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-result-group-title {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--light);
+    color: var(--primary);
+    font-size: .8rem;
+    font-weight: 650;
+    text-transform: capitalize;
+}
+
+.search-result-item {
+    display: flex;
+    width: 100%;
+    min-height: 56px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 11px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: #fff;
+    color: var(--primary);
+    text-align: left;
+    cursor: pointer;
+}
+
+.search-result-item:hover,
+.search-result-item:focus-visible {
+    background: var(--light);
+}
+
+.search-result-title { font-size: .9rem; font-weight: 650; }
+.search-result-subtitle { color: var(--muted); font-size: .8rem; }
+.search-results-empty { padding: 20px; color: var(--muted); text-align: center; }
+
+#dashboardBody select:not([multiple]),
+#dynamicPage select:not([multiple]) {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    min-height: 44px;
+    padding-right: 40px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%235a6a60' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 16px !important;
+    cursor: pointer;
+}
+
+#dashboardBody select:focus-visible,
+#dynamicPage select:focus-visible {
+    outline: 3px solid #86b99a;
+    outline-offset: 2px;
 }
 
 .dashboard-container {
@@ -881,6 +966,11 @@ body {
     border-color: rgba(34, 197, 94, 0.8);
 }
 
+.profile-menu-anchor {
+    position: relative;
+    flex: 0 0 auto;
+}
+
 .admin-profile {
     position: relative;
     display: flex;
@@ -895,8 +985,10 @@ body {
     transition: all 0.2s ease;
     color: #e5e7eb;
     z-index: 1000 !important;
-
+    font: inherit;
 }
+
+.admin-profile:focus-visible { outline: 3px solid #86b99a; outline-offset: 3px; }
 
 .admin-profile:hover {
     transform: translateY(-1px);
@@ -1167,25 +1259,35 @@ body {
 #profileMenu {
     position: absolute;
     right: 0;
-    top: 48px;
+    top: calc(100% + 8px);
+    width: min(200px, calc(100vw - 24px));
+    max-height: min(320px, calc(100dvh - 24px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-radius: 12px;
-    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.9);
-       background: var(--grad-dark);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.28);
+    background: var(--grad-dark);
     border: 1px solid rgba(255,255,255,0.25);
     padding: 6px 0;
-    min-width: 150px;
+    min-width: 168px;
     display: none;
-    z-index: 1001 !important;
+    z-index: 1400 !important;
 }
 
 #profileMenu .menu-item-btn {
-    padding: 8px 14px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     font-size: 0.85rem;
     cursor: pointer;
     color: #e5e7eb;
     display: flex;
     align-items: center;
     gap: 8px;
+    text-align: left;
 }
 
 #profileMenu .menu-item-btn:hover {
@@ -3105,6 +3207,11 @@ body {
         color: #15803d;
     }
 
+        .mobile-tab-button:focus-visible {
+            outline: 3px solid #86b99a;
+            outline-offset: 2px;
+        }
+
     #loginModal {
         padding: 14px;
     }
@@ -3173,7 +3280,7 @@ body {
             </div>
 
             <div class="sidebar-section menu">
-<div class="menu-item active" id="menuDashboard">
+<div class="menu-item active" id="menuDashboard" aria-current="page">
                     <div class="menu-icon"><i class="fas fa-home"></i></div>
                     <div class="menu-text">Dashboard</div>
                 </div>
@@ -3188,10 +3295,10 @@ body {
                     <div class="menu-text">Product Stock</div>
                 </div>
 
-                <div class="menu-item" id="menuLocalBusiness">
-                    <div class="menu-icon"><i class="fas fa-cash-register"></i></div>
-                    <div class="menu-text">Local Business</div>
-                </div>
+                                <div class="menu-item" id="menuLocalBusiness">
+                                    <div class="menu-icon"><i class="fas fa-store"></i></div>
+                                    <div class="menu-text">Local Business</div>
+                                </div>
 
                 <div class="menu-item" id="menuCustomers">
     <div class="menu-icon"><i class="fas fa-users"></i></div>
@@ -3281,7 +3388,7 @@ body {
             <div class="top-header">
                 <div class="search-bar">
                     <i class="fas fa-search"></i>
-                    <input type="text" placeholder="Search orders, customers, analytics...">
+                    <input id="dashboardSearch" type="text" placeholder="Search orders, customers, analytics..." role="combobox" aria-label="Search dashboard" aria-autocomplete="list" aria-expanded="false" aria-controls="dashboardSearchResults" autocomplete="off">
                 </div>
 
                 <div class="header-icons">
@@ -3317,23 +3424,24 @@ body {
                     </a>
                 </div>
 
-                <div class="admin-profile" id="adminProfile">
-                    <div class="profile-info">
-                        <div class="profile-name" id="adminName">Admin User</div>
-                        <div class="profile-role">Administrator</div>
-                    </div>
-                    <div class="profile-avatar">
-                        <i class="fas fa-user"></i>
-                    </div>
-                    <div class="profile-dropdown">
-                        <i class="fas fa-chevron-down"></i>
-                    </div>
-
-                    <div id="profileMenu">
-                        <div class="menu-item-btn" id="logoutBtn">
+                <div class="profile-menu-anchor" id="profileMenuAnchor">
+                    <button class="admin-profile" id="adminProfile" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" aria-label="Administrator menu">
+                        <span class="profile-info">
+                            <span class="profile-name" id="adminName">Admin User</span>
+                            <span class="profile-role">Administrator</span>
+                        </span>
+                        <span class="profile-avatar">
+                            <i class="fas fa-user"></i>
+                        </span>
+                        <span class="profile-dropdown">
+                            <i class="fas fa-chevron-down"></i>
+                        </span>
+                    </button>
+                    <div id="profileMenu" role="menu" aria-label="Administrator actions">
+                        <button class="menu-item-btn" id="logoutBtn" type="button" role="menuitem">
                             <i class="fas fa-sign-out-alt"></i>
                             <span>Logout</span>
-                        </div>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -3472,7 +3580,7 @@ body {
         </div>
 
         <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="Dashboard quick navigation" hidden>
-            <button class="mobile-tab-button active" type="button" data-menu-id="menuDashboard" aria-label="Dashboard">
+            <button class="mobile-tab-button active" type="button" data-menu-id="menuDashboard" aria-label="Dashboard" aria-current="page">
                 <i class="fas fa-house" aria-hidden="true"></i><span>Home</span>
             </button>
             <button class="mobile-tab-button" type="button" data-menu-id="menuOrders" aria-label="Orders">
@@ -3481,8 +3589,8 @@ body {
             <button class="mobile-tab-button" type="button" data-menu-id="menuProductStock" aria-label="Product stock">
                 <i class="fas fa-boxes-stacked" aria-hidden="true"></i><span>Stock</span>
             </button>
-            <button class="mobile-tab-button" type="button" data-menu-id="menuLocalBusiness" aria-label="Local business">
-                <i class="fas fa-store" aria-hidden="true"></i><span>Local</span>
+            <button class="mobile-tab-button" type="button" data-menu-id="menuLocalBusiness" aria-label="Local Business" title="Local Business">
+                <i class="fas fa-store" aria-hidden="true"></i><span>Business</span>
             </button>
             <button class="mobile-tab-button" id="mobileMoreButton" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="More dashboard sections">
                 <i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span>
@@ -3496,8 +3604,8 @@ body {
             <div class="login-title">Admin Login</div>
             <div class="login-subtitle">Access to this dashboard is restricted to administrators only.</div>
 
-            <input id="loginEmail" type="email" class="login-input" placeholder="Email">
-            <input id="loginPassword" type="password" class="login-input" placeholder="Password">
+            <input id="loginEmail" type="email" class="login-input" placeholder="Email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <input id="loginPassword" type="password" class="login-input" placeholder="Password" autocomplete="current-password" required>
 
             <div class="login-error" id="loginError"></div>
 
@@ -3628,10 +3736,25 @@ body {
         measurementId: "G-MQGKK9709H"
     };
 
-    firebase.initializeApp(firebaseConfig);
+    const useLocalEmulators = ["localhost", "127.0.0.1"].includes(location.hostname) &&
+        new URLSearchParams(location.search).get("emulator") === "1";
+    firebase.initializeApp(useLocalEmulators
+        ? { ...firebaseConfig, projectId: "demo-franchise-pos" }
+        : firebaseConfig);
     const db = firebase.firestore();
     window.db = db;
     window.careerFunctions = firebase.app().functions("asia-south1");
+    if (useLocalEmulators) {
+        firebase.auth().useEmulator("http://127.0.0.1:9099");
+        db.useEmulator("127.0.0.1", 8080);
+        window.careerFunctions.useEmulator("127.0.0.1", 5001);
+        firebase.storage().useEmulator("127.0.0.1", 9199);
+        const notice = document.createElement("div");
+        notice.textContent = "LOCAL EMULATOR MODE - changes stay on this computer.";
+        notice.setAttribute("role", "status");
+        notice.style.cssText = "position:relative;z-index:10000;padding:8px 14px;text-align:center;background:#fff3cd;color:#664d03;font:600 13px/1.4 Inter, sans-serif";
+        document.body.prepend(notice);
+    }
     const MANAGER_FCM_VAPID_KEY = "CONFIGURE_FROM_FIREBASE_CONSOLE";
     const managerNotificationsButton = document.getElementById("enableManagerNotifications");
     const managerPushConfigured = MANAGER_FCM_VAPID_KEY !== "CONFIGURE_FROM_FIREBASE_CONSOLE";
@@ -3814,6 +3937,7 @@ body {
 }
         constructor() {
             this.results = [];
+    this.handleClickOutside = this.handleClickOutside.bind(this);
             this.setupSearch();
         }
 
@@ -4100,36 +4224,18 @@ body {
 
             const resultsContainer = document.createElement('div');
             resultsContainer.className = 'search-results';
-            resultsContainer.style.cssText = `
-                position: absolute;
-                top: 100%;
-                left: 0;
-                right: 0;
-                background: white;
-                border: 1px solid var(--border);
-                border-radius: 12px;
-                box-shadow: var(--shadow-lg);
-                z-index: 1000;
-                max-height: 400px;
-                overflow-y: auto;
-                margin-top: 8px;
-            `;
+            resultsContainer.id = 'dashboardSearchResults';
+            resultsContainer.setAttribute('role', 'region');
+            resultsContainer.setAttribute('aria-label', 'Dashboard search results');
 
             const header = document.createElement('div');
-            header.style.cssText = `
-                padding: 12px 16px;
-                border-bottom: 1px solid var(--border);
-                font-weight: 600;
-                color: var(--primary);
-                font-size: 0.9rem;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            `;
-            header.innerHTML = `
-                <span>Search Results (${results.length})</span>
-                <span style="font-size: 0.8rem; color: var(--muted); font-weight: normal;">"${query}"</span>
-            `;
+            header.className = 'search-results-header';
+            const count = document.createElement('span');
+            count.textContent = `Search Results (${results.length})`;
+            const queryLabel = document.createElement('span');
+            queryLabel.className = 'search-results-query';
+            queryLabel.textContent = `"${query}"`;
+            header.replaceChildren(count, queryLabel);
             resultsContainer.appendChild(header);
 
             const groupedResults = this.groupResultsByType(results);
@@ -4138,35 +4244,20 @@ body {
                 const typeSection = document.createElement('div');
                 
                 const typeHeader = document.createElement('div');
-                typeHeader.style.cssText = `
-                    padding: 8px 16px;
-                    background: var(--light);
-                    font-size: 0.8rem;
-                    font-weight: 600;
-                    color: var(--primary);
-                    text-transform: capitalize;
-                    border-bottom: 1px solid var(--border);
-                `;
+                typeHeader.className = 'search-result-group-title';
                 typeHeader.textContent = `${type}s (${items.length})`;
                 typeSection.appendChild(typeHeader);
 
                 items.forEach(result => {
-                    const resultItem = document.createElement('div');
-                    resultItem.style.cssText = `
-                        padding: 12px 16px;
-                        border-bottom: 1px solid var(--border);
-                        cursor: pointer;
-                        transition: background 0.2s ease;
-                        display: flex;
-                        flex-direction: column;
-                        gap: 4px;
-                    `;
-                    const titleElement = document.createElement('div');
-                    titleElement.style.cssText = 'font-weight: 600; font-size: 0.9rem; color: var(--primary);';
+                    const resultItem = document.createElement('button');
+                    resultItem.type = 'button';
+                    resultItem.className = 'search-result-item';
+                    const titleElement = document.createElement('span');
+                    titleElement.className = 'search-result-title';
                     titleElement.textContent = result.title ?? '';
 
-                    const subtitleElement = document.createElement('div');
-                    subtitleElement.style.cssText = 'font-size: 0.8rem; color: var(--muted);';
+                    const subtitleElement = document.createElement('span');
+                    subtitleElement.className = 'search-result-subtitle';
                     subtitleElement.textContent = result.subtitle ?? '';
 
                     resultItem.replaceChildren(titleElement, subtitleElement);
@@ -4176,26 +4267,17 @@ body {
                         this.hideResults();
                     });
 
-                    resultItem.addEventListener('mouseenter', () => {
-                        resultItem.style.background = 'var(--light)';
-                    });
-
-                    resultItem.addEventListener('mouseleave', () => {
-                        resultItem.style.background = 'white';
-                    });
-
                     typeSection.appendChild(resultItem);
                 });
 
                 resultsContainer.appendChild(typeSection);
             });
 
-            searchBar.style.position = 'relative';
             searchBar.appendChild(resultsContainer);
+            const searchInput = document.getElementById('dashboardSearch');
+            searchInput?.setAttribute('aria-expanded', 'true');
 
-            setTimeout(() => {
-                document.addEventListener('click', this.handleClickOutside.bind(this));
-            }, 100);
+            document.addEventListener('click', this.handleClickOutside);
         }
 
         groupResultsByType(results) {
@@ -4214,35 +4296,27 @@ body {
 
             const resultsContainer = document.createElement('div');
             resultsContainer.className = 'search-results';
-            resultsContainer.style.cssText = `
-                position: absolute;
-                top: 100%;
-                left: 0;
-                right: 0;
-                background: white;
-                border: 1px solid var(--border);
-                border-radius: 12px;
-                box-shadow: var(--shadow-lg);
-                z-index: 1000;
-                padding: 20px;
-                text-align: center;
-                margin-top: 8px;
-            `;
+            resultsContainer.id = 'dashboardSearchResults';
+            resultsContainer.setAttribute('role', 'region');
+            resultsContainer.setAttribute('aria-label', 'Dashboard search results');
+            const emptyState = document.createElement('div');
+            emptyState.className = 'search-results-empty';
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-search';
+            icon.setAttribute('aria-hidden', 'true');
+            const title = document.createElement('div');
+            title.className = 'search-result-title';
+            title.textContent = 'No results found';
+            const message = document.createElement('div');
+            message.textContent = `No matches for "${query}"`;
+            emptyState.replaceChildren(icon, title, message);
+            resultsContainer.appendChild(emptyState);
 
-            resultsContainer.innerHTML = `
-                <div style="color: var(--muted); margin-bottom: 8px;">
-                    <i class="fas fa-search" style="font-size: 1.5rem;"></i>
-                </div>
-                <div style="font-weight: 600; color: var(--primary); margin-bottom: 4px;">No results found</div>
-                <div style="font-size: 0.8rem; color: var(--muted);">No matches for "${query}"</div>
-            `;
-
-            searchBar.style.position = 'relative';
             searchBar.appendChild(resultsContainer);
+            const searchInput = document.getElementById('dashboardSearch');
+            searchInput?.setAttribute('aria-expanded', 'true');
 
-            setTimeout(() => {
-                document.addEventListener('click', this.handleClickOutside.bind(this));
-            }, 100);
+            document.addEventListener('click', this.handleClickOutside);
         }
 
         handleClickOutside(event) {
@@ -4257,7 +4331,9 @@ body {
             if (existingResults) {
                 existingResults.remove();
             }
-            document.removeEventListener('click', this.handleClickOutside.bind(this));
+            const searchInput = document.getElementById('dashboardSearch');
+            searchInput?.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('click', this.handleClickOutside);
         }
 
         navigateToResult(result) {
@@ -5293,6 +5369,10 @@ function highlightOrderInTable(orderId) {
             window.localBusinessManager.cleanup();
             window.localBusinessManager = null;
         }
+        if (window.localBusinessAdmin) {
+            window.localBusinessAdmin.cleanup();
+            window.localBusinessAdmin = null;
+        }
         cleanupManager.cleanup();
         
         dynamic.innerHTML = `
@@ -5375,8 +5455,8 @@ function highlightOrderInTable(orderId) {
         loadHTML("product-stock.html");
     }
 
-    function loadLocalBusinessPage() {
-        loadHTML("local-business.html");
+    function loadLocalBusinessAdminPage() {
+        loadHTML("local-business-admin.html");
     }
 
     function loadPromoPage()    { loadHTML("promo-codes.html"); }
@@ -5687,15 +5767,29 @@ function closeMobileMenu() {
     function setupEventListeners() {
     const menuItems = document.querySelectorAll('.menu-item');
     menuItems.forEach(item => {
+        item.setAttribute("role", "button");
+        item.setAttribute("tabindex", "0");
+        item.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                this.click();
+            }
+        });
         item.addEventListener('click', function () {
             const menuText = this.querySelector('.menu-text').textContent.trim();
-            menuItems.forEach(i => i.classList.remove('active'));
+            menuItems.forEach(i => {
+                i.classList.remove('active');
+                i.removeAttribute("aria-current");
+            });
             this.classList.add('active');
+            this.setAttribute("aria-current", "page");
             const selectedMobileTab = document.querySelector(
                 `.mobile-tab-button[data-menu-id="${this.id}"]`
             );
             document.querySelectorAll(".mobile-tab-button[data-menu-id]").forEach(button => {
                 button.classList.toggle("active", button === selectedMobileTab);
+                if (button === selectedMobileTab) button.setAttribute("aria-current", "page");
+                else button.removeAttribute("aria-current");
             });
             const mobileMoreButton = document.getElementById("mobileMoreButton");
             if (mobileMoreButton) {
@@ -5717,7 +5811,7 @@ function closeMobileMenu() {
                     loadProductStockPage();
                     break;
                 case 'Local Business':
-                    loadLocalBusinessPage();
+                    loadLocalBusinessAdminPage();
                     break;
                 case 'Customers':
                     localStorage.setItem(LAST_OPEN.customers, Date.now());
@@ -5755,14 +5849,32 @@ function closeMobileMenu() {
 
         const adminProfile = document.getElementById("adminProfile");
         const profileMenu = document.getElementById("profileMenu");
-        if (adminProfile && profileMenu) {
-            adminProfile.addEventListener('click', (e) => {
-                e.stopPropagation();
-                profileMenu.style.display = (profileMenu.style.display === "block") ? "none" : "block";
+        const profileMenuAnchor = document.getElementById("profileMenuAnchor");
+        if (adminProfile && profileMenu && profileMenuAnchor) {
+            const setProfileMenuOpen = open => {
+                profileMenu.style.display = open ? "block" : "none";
+                adminProfile.setAttribute("aria-expanded", String(open));
+            };
+            adminProfile.addEventListener('click', () => {
+                setProfileMenuOpen(profileMenu.style.display !== "block");
             });
 
-            document.addEventListener('click', () => {
-                profileMenu.style.display = "none";
+            profileMenuAnchor.addEventListener("keydown", event => {
+                if (event.key === "Escape") {
+                    setProfileMenuOpen(false);
+                    adminProfile.focus();
+                    return;
+                }
+                if (event.target !== adminProfile) return;
+                if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setProfileMenuOpen(true);
+                    document.getElementById("logoutBtn")?.focus();
+                }
+            });
+
+            document.addEventListener('click', event => {
+                if (!profileMenuAnchor.contains(event.target)) setProfileMenuOpen(false);
             });
         }
 

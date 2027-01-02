@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174d35">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="description" content="Secure Natura franchise point of sale.">
+  <link rel="manifest" href="/franchise-pos.webmanifest">
+  <link rel="icon" href="/natura-manager-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>Franchise POS | Natura</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Inter", "Aptos", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      color: #1c2b23;
+      background: #f3f6f2;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --forest: #153d2c;
+      --green: #218451;
+      --positive: #218451;
+      --positive-hover: #176d40;
+      --positive-soft: #e9f6ed;
+      --negative: #c6433e;
+      --negative-hover: #a9322e;
+      --negative-soft: #fff0ef;
+      --mint: #eaf3ed;
+      --ink: #1c2b23;
+      --muted: #718078;
+      --line: #e2e9e3;
+      --surface: #fff;
+      --shadow-card: 0 12px 32px #1b39240d, 0 2px 6px #1b392408;
+      --shadow-hover: 0 10px 24px #153d2b1c;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 6% 0%, #e4eee6 0, transparent 34rem),
+        radial-gradient(ellipse at 100% 35%, #f5f0e2 0, transparent 30rem),
+        #f3f6f2;
+    }
+    button, input, select, textarea { font: inherit; }
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 15px;
+      background: var(--positive);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .14s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease;
+    }
+    button:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+    button:disabled { opacity: .52; cursor: not-allowed; transform: none; box-shadow: none; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #8fc5a1;
+      outline-offset: 3px;
+    }
+    input, select {
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid #dbe4dc;
+      border-radius: 11px;
+      padding: 10px 13px;
+      background: #fff;
+      color: var(--ink);
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    input::placeholder { color: #96a39a; }
+    input:hover:not(:disabled), select:hover:not(:disabled) { border-color: #b8c9bc; }
+    input:focus, select:focus { border-color: #73ad83; box-shadow: 0 0 0 3px #21845118; }
+    select:not([hidden]) {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 40px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%235a6a60' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 13px center;
+      background-size: 16px;
+      cursor: pointer;
+    }
+    label { display: grid; gap: 6px; font-size: .88rem; font-weight: 700; }
+    .shell { width: min(1440px, 100%); margin: auto; padding: 24px 28px 48px; }
+    .topbar, .row, .actions, .tabs { display: flex; align-items: center; gap: 10px; }
+    .topbar, .row { justify-content: space-between; }
+    .topbar {
+      min-height: 90px;
+      margin-bottom: 16px;
+      padding: 19px 24px;
+      border: 1px solid #315c46;
+      border-radius: 21px;
+      background:
+        radial-gradient(ellipse at 88% 0%, #ffffff12, transparent 22rem),
+        linear-gradient(115deg, #123b29, #1d5038 72%, #214d38);
+      color: #fff;
+      box-shadow: 0 16px 36px #153d2b20;
+    }
+    .brand { display: grid; gap: 4px; }
+    .brand strong { color: var(--green); font-size: .8rem; letter-spacing: .14em; }
+    .brand span, .muted { color: var(--muted); font-size: .88rem; }
+    .topbar .brand strong { color: #e7d28f; }
+    .topbar .brand span { color: #c5d5ca; }
+    .topbar .brand h1 { color: #fff; font-family: "Aptos Display", "Inter", "Segoe UI Variable", system-ui, sans-serif; font-size: 1.6rem; font-weight: 720; letter-spacing: -.035em; }
+    .topbar label { color: #d3e2d7; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 0; font-size: 1.35rem; }
+    h2 { margin-bottom: 15px; font-size: 1.15rem; font-weight: 730; letter-spacing: -.035em; }
+    h3 { margin-bottom: 0; font-size: .95rem; }
+    .panel, .card {
+      padding: 22px;
+      border: 1px solid #e3eae4;
+      border-radius: 19px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+    }
+    .auth { width: min(440px, 100%); margin: 9vh auto; padding: 30px; }
+    .auth h1 { margin: 19px 0 8px; font-family: "Aptos Display", "Inter", "Segoe UI Variable", system-ui, sans-serif; font-size: 2.15rem; font-weight: 740; letter-spacing: -.045em; }
+    .auth form, .stack { display: grid; gap: 14px; }
+    .notice { margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: #edf4ff; color: #28578b; }
+    .notice[data-kind="error"] { background: var(--negative-soft); color: var(--negative-hover); }
+    .notice[data-kind="success"] { background: var(--positive-soft); color: #216640; }
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px 14px;
+      margin-bottom: 15px;
+      padding: 13px 17px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fff;
+    }
+    #locationName { color: var(--forest); }
+    .pill { padding: 6px 11px; border-radius: 999px; background: var(--positive-soft); color: #216640; font-size: .78rem; font-weight: 800; }
+    .pill.offline { background: var(--negative-soft); color: var(--negative); }
+    .tabs {
+      width: fit-content;
+      max-width: 100%;
+      overflow-x: auto;
+      margin: 0 0 17px;
+      padding: 5px;
+      border: 1px solid #e1e8e2;
+      border-radius: 13px;
+      background: #ffffffc9;
+      box-shadow: 0 3px 12px #20352806;
+    }
+    .tabs button { flex: 0 0 auto; min-height: 39px; padding: 8px 15px; border-radius: 9px; background: transparent; color: #647269; }
+    .tabs button[aria-selected="true"] { background: var(--forest); color: #fff; box-shadow: 0 3px 8px #153d2b24; }
+    .history-subtabs { display: flex; gap: 8px; margin: 0 0 14px; padding: 4px; border-bottom: 1px solid var(--line); }
+    .history-subtabs button { min-height: 38px; padding: 8px 14px; border-radius: 10px 10px 0 0; background: transparent; color: #66736a; }
+    .history-subtabs button[aria-pressed="true"] { background: var(--mint); color: var(--forest); box-shadow: inset 0 -2px var(--green); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .history-panel[hidden] { display: none !important; }
+    .history-panel h2 { margin-bottom: 12px; }
+    .billing-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(350px, .9fr); gap: 17px; align-items: start; }
+    .billing-layout > .card { min-width: 0; }
+    .product-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .product-heading h2 { margin-bottom: 14px; }
+    .product-heading p { margin-bottom: 0; }
+    #productSearch { margin-bottom: 3px; }
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 13px; margin-top: 12px; }
+    .product {
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: 7px;
+      min-width: 0;
+      padding: 0 0 14px;
+      overflow: hidden;
+      border: 1px solid #e6ebe6;
+      border-radius: 16px;
+      background: #fff;
+      color: var(--ink);
+      text-align: left;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background-color .16s ease;
+    }
+    .product img, .photo-placeholder {
+      display: grid;
+      width: 100%;
+      aspect-ratio: 1.18;
+      place-items: center;
+      object-fit: contain;
+      padding: 8px;
+      background: linear-gradient(145deg, #f4f7f2, #eaf2eb);
+      color: var(--green);
+      font-family: "Aptos Display", "Inter", "Segoe UI Variable", system-ui, sans-serif;
+      font-size: 1.1rem;
+    }
+    .product strong, .product span { margin: 0 12px; overflow-wrap: anywhere; }
+    .product strong { line-height: 1.35; }
+    .product .price { color: var(--forest); font-size: 1.05rem; font-weight: 760; font-variant-numeric: tabular-nums; }
+    .product .availability { color: var(--muted); font-size: .78rem; }
+    .product .quantity { position: absolute; top: 10px; right: 10px; display: grid; min-width: 30px; height: 30px; place-items: center; border-radius: 99px; background: var(--positive); color: #fff; font-weight: 800; }
+    .product:disabled { opacity: .58; }
+    #cart { display: grid; gap: 9px; }
+    .cart-row, .list-row, .movement-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #e7ece7;
+      border-radius: 13px;
+      background: #fdfefd;
+    }
+    .cart-row strong, .list-row strong { display: block; line-height: 1.4; }
+    .desktop-cart { border-color: #dce8df; background: linear-gradient(160deg, #fff, #fbfdfb); }
+    .desktop-cart > h2 { margin-bottom: 12px; }
+    .stock-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .stock-row-readonly { grid-template-columns: minmax(0, 1fr); }
+    .stock-details, .movement-details, .sale-details { min-width: 0; }
+    .stock-details .muted, .movement-details .muted { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+    .stock-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+    .stock-remove { width: 40px; min-width: 40px; min-height: 40px; padding: 9px; border: 1px solid #f1d8d5; border-radius: 11px; background: #fff4f3; color: #a63d34; }
+    .stock-remove svg { display: block; width: 18px; height: 18px; margin: auto; }
+    .cart-actions { display: flex; align-items: center; gap: 5px; }
+    .small { min-width: 38px; min-height: 38px; padding: 5px 9px; border: 1px solid #e2e8e3; border-radius: 10px; background: #f2f5f2; color: #3c4c42; }
+    .small.positive { border-color: #cce5d2; background: var(--positive-soft); color: var(--positive); }
+    .small.negative, .danger, .negative-action { border: 1px solid #f0d4d1; background: var(--negative-soft); color: var(--negative); }
+    .negative-action { font-weight: 720; }
+    .bill-totals { display: grid; gap: 9px; margin: 16px 0; }
+    .bill-totals div { display: flex; justify-content: space-between; gap: 8px; color: #657269; }
+    .bill-totals strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .bill-totals .grand { margin-top: 3px; padding: 12px 13px; border: 1px solid #d9e8dc; border-radius: 12px; background: linear-gradient(110deg, #eef7f0, #f6faf6); color: var(--forest); font-size: 1.02rem; font-weight: 780; }
+    .bill-totals .grand strong { color: var(--forest); font-size: 1.34rem; }
+    .payment-section { display: grid; gap: 10px; }
+    .payment-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .payment-heading span { color: var(--muted); font-size: .78rem; }
+    .payment-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+    .payment-choice {
+      display: grid;
+      justify-items: start;
+      align-content: center;
+      gap: 7px;
+      min-width: 0;
+      min-height: 79px;
+      padding: 10px;
+      border: 1px solid #e1e8e1;
+      border-radius: 13px;
+      background: #fff;
+      color: #536157;
+      text-align: left;
+      box-shadow: none;
+    }
+    .payment-choice { --payment-color: var(--green); --payment-tint: var(--mint); }
+    .payment-choice[data-payment-method="cash"], .payment-badge.payment-cash { --payment-color: #28774b; --payment-tint: #e8f4eb; }
+    .payment-choice[data-payment-method="upi"], .payment-badge.payment-upi { --payment-color: #2867b2; --payment-tint: #eaf2ff; }
+    .payment-choice[data-payment-method="card"], .payment-badge.payment-card { --payment-color: #7547a6; --payment-tint: #f2ebfa; }
+    .payment-choice[data-payment-method="other"], .payment-badge.payment-other { --payment-color: #a56816; --payment-tint: #fbf1de; }
+    .payment-choice[data-payment-method="split"], .payment-badge.payment-split { --payment-color: #b34f45; --payment-tint: #fbecea; }
+    .payment-choice[aria-pressed="true"] { border-color: var(--payment-color); background: var(--payment-tint); color: var(--payment-color); box-shadow: inset 0 0 0 1px var(--payment-color); }
+    .payment-symbol { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 8px; background: var(--payment-tint); color: var(--payment-color); font-size: .82rem; font-weight: 800; }
+    .payment-choice[aria-pressed="true"] .payment-symbol { background: var(--payment-color); color: #fff; }
+    .payment-name { font-size: .76rem; font-weight: 750; line-height: 1.15; }
+    .payment-history { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .payment-badge { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 999px; background: var(--payment-tint); color: var(--payment-color); font-size: .72rem; font-weight: 800; }
+    .sale-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .sale-details > strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sale-actions { display: grid; min-width: 92px; justify-items: end; gap: 7px; }
+    .sale-actions > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .sale-actions button { min-width: 88px; }
+    .sale-meta { display: block; margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .preview-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(660px, calc(100vw - 28px)); height: min(96dvh, 820px); max-height: min(96dvh, 820px); overflow: hidden; padding: clamp(14px, 3vw, 22px); border-color: #d9d3c6; border-radius: 12px; background: #f4f2eb; }
+    .preview-dialog:not([open]) { display: none; }
+    .product-dialog { width: min(560px, calc(100vw - 28px)); max-height: min(90dvh, 900px); overflow-y: auto; padding: 22px; }
+    .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .dialog-heading h2 { margin: 4px 0 0; font-family: "Aptos Display", "Inter", "Segoe UI Variable", system-ui, sans-serif; font-size: 1.5rem; font-weight: 740; letter-spacing: -.04em; }
+    .dialog-eyebrow { color: var(--green); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .icon-button { display: grid; flex: 0 0 42px; width: 42px; min-height: 42px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #f5f8f5; color: var(--ink); font-size: 1.5rem; line-height: 1; }
+    .preview-dialog .dialog-heading { align-items: center; margin-bottom: 12px; padding: 0 1px 12px; border-bottom: 1px solid #ddd7ca; }
+    .preview-dialog .dialog-heading h2 { font-family: Georgia, "Times New Roman", serif; font-size: 1.55rem; font-weight: 600; letter-spacing: -.025em; }
+    .preview-dialog .dialog-eyebrow { color: #806328; letter-spacing: .1em; }
+    .preview-dialog .receipt { max-width: none; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .receipt {
+      --receipt-ink: #26352d;
+      --receipt-muted: #716f66;
+      --receipt-rule: #e8e2d6;
+      max-width: 500px;
+      margin: 17px auto 0;
+      padding: clamp(16px, 4vw, 27px);
+      border: 1px solid #e6dfd1;
+      border-top: 3px solid #244c36;
+      border-radius: 5px;
+      background: #fffefa;
+      color: var(--receipt-ink);
+      box-shadow: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .receipt-masthead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .receipt-wordmark { color: #173c2b; font-family: Georgia, "Times New Roman", serif; font-size: 1.42rem; font-weight: 700; letter-spacing: .035em; line-height: 1; }
+    .receipt-stamp { flex: 0 0 auto; padding: 7px 8px; border-left: 2px solid #b17a2e; background: #f7f1e5; color: #75541f; font-size: .62rem; font-weight: 800; letter-spacing: .07em; text-align: center; text-transform: uppercase; }
+    .receipt-company { margin: 8px 0 0 !important; color: var(--receipt-muted) !important; font-size: .78rem !important; }
+    .receipt-store { margin: 13px 0 0; padding: 11px 0; border-top: 1px solid var(--receipt-rule); border-bottom: 1px solid var(--receipt-rule); }
+    .receipt-label { display: block; color: #777366; font-size: .6rem; font-weight: 800; letter-spacing: .1em; line-height: 1.3; text-transform: uppercase; }
+    .receipt-store-name { display: block; margin-top: 4px; color: #1d382a; font-size: 1rem; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+    .receipt-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .receipt-meta-cell { min-width: 0; padding: 9px 8px; border-bottom: 1px solid var(--receipt-rule); }
+    .receipt-meta-cell:nth-child(odd) { padding-left: 0; border-right: 1px solid var(--receipt-rule); }
+    .receipt-meta-cell:nth-child(even) { padding-right: 0; padding-left: 12px; }
+    .receipt-meta-cell strong { display: block; margin-top: 4px; color: var(--receipt-ink); font-size: .8rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+    .receipt-items-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 17px 0 0; }
+    .receipt-items-heading h3 { margin: 0; color: #27382e; font-family: Georgia, "Times New Roman", serif; font-size: 1.08rem; font-weight: 600; }
+    .receipt-items-count { color: var(--receipt-muted); font-size: .72rem; }
+    .receipt-item { padding: 12px 0; border-top: 1px solid var(--receipt-rule); }
+    .receipt-items-heading + .receipt-items .receipt-item:first-child { margin-top: 8px; }
+    .receipt-item-main { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 11px; }
+    .receipt-item-photo { display: grid; width: 62px; height: 62px; place-items: center; overflow: hidden; border: 1px solid #e5dfd3; border-radius: 4px; background: #f3f0e7; color: #886b35; }
+    .receipt-item-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .receipt-item-placeholder { font-family: Georgia, "Times New Roman", serif; font-size: 1.45rem; font-weight: 700; }
+    .receipt-item-name { display: block; color: #26362c; font-family: Georgia, "Times New Roman", serif; font-size: .98rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+    .receipt-pack-size { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; margin-top: 6px; }
+    .receipt-pack-size strong { color: #51594f; font-size: .78rem; font-weight: 650; }
+    .receipt-item-pricing { display: grid; grid-template-columns: .8fr 1.15fr 1.35fr; gap: 6px; margin-top: 11px; padding-top: 9px; border-top: 1px dashed #ded8cb; }
+    .receipt-price-cell { min-width: 0; }
+    .receipt-price-cell:not(:first-child) { text-align: right; }
+    .receipt-price-cell strong { display: block; margin-top: 4px; color: #35443a; font-size: .78rem; font-weight: 650; line-height: 1.25; white-space: nowrap; }
+    .receipt-price-cell:last-child strong { color: #173c2b; font-weight: 800; }
+    .receipt-summary { margin-top: 2px; padding-top: 5px; border-top: 1px solid var(--receipt-rule); }
+    .receipt-summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; color: #555b53; font-size: .84rem; }
+    .receipt-summary-row strong { color: var(--receipt-ink); font-weight: 650; white-space: nowrap; }
+    .receipt-payment { padding: 9px 0 11px; border-top: 1px solid var(--receipt-rule); }
+    .receipt-payment-methods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .receipt-payment-method { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 4px 8px; border-left: 3px solid var(--payment-color, #59665c); background: var(--payment-tint, #f1f3ef); color: var(--payment-color, #39473d); font-size: .72rem; font-weight: 750; }
+    .receipt-payment-method.payment-cash { --payment-color: #28774b; --payment-tint: #e8f4eb; }
+    .receipt-payment-method.payment-upi { --payment-color: #2867b2; --payment-tint: #eaf2ff; }
+    .receipt-payment-method.payment-card { --payment-color: #7547a6; --payment-tint: #f2ebfa; }
+    .receipt-payment-method.payment-other { --payment-color: #a56816; --payment-tint: #fbf1de; }
+    .receipt-payment-method.payment-split { --payment-color: #b34f45; --payment-tint: #fbecea; }
+    .receipt-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; padding: 13px 11px; border: 0; border-top: 2px solid #244c36; border-radius: 0; background: #f4efe4; color: #26352d; font-weight: 800; }
+    .receipt-total span { font-size: .72rem; letter-spacing: .08em; }
+    .receipt-total strong { color: #173c2b; font-size: 1.24rem; white-space: nowrap; }
+    .receipt-thanks { margin: 13px 0 0 !important; color: var(--receipt-muted) !important; font-family: Georgia, "Times New Roman", serif; font-size: .84rem !important; font-style: italic; text-align: center; }
+    .preview-dialog .receipt-actions { margin: 0; padding: 12px 0 0; border-top: 1px solid #ddd7ca; background: #f4f2eb; }
+    .stock-action-label { display: block; margin-bottom: 6px; font-size: .88rem; font-weight: 700; }
+    .stock-action-picker { position: relative; z-index: 1; }
+    .stock-action-picker[data-open="true"] { z-index: 5; }
+    .stock-action-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; border: 1px solid #dbe4dc; background: #fff; color: var(--ink); text-align: left; }
+    .stock-action-trigger[aria-expanded="true"] { border-color: #73ad83; box-shadow: 0 0 0 3px #21845118; }
+    .stock-action-chevron { flex: 0 0 16px; width: 16px; height: 16px; transition: transform .16s ease; }
+    .stock-action-trigger[aria-expanded="true"] .stock-action-chevron { transform: rotate(180deg); }
+    .stock-action-options { position: absolute; right: 0; left: 0; z-index: 10; display: grid; gap: 3px; max-height: min(240px, 35dvh); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid #dfe7df; border-radius: 11px; background: #fff; box-shadow: 0 12px 28px #183d2b24; }
+    .stock-action-picker[data-placement="below"] .stock-action-options { top: calc(100% + 6px); bottom: auto; }
+    .stock-action-picker[data-placement="above"] .stock-action-options { top: auto; bottom: calc(100% + 6px); }
+    .stock-action-option { display: flex; min-height: 42px; align-items: center; padding: 8px 10px; border-radius: 7px; color: #39473d; font-size: .92rem; font-weight: 600; cursor: pointer; }
+    .stock-action-option[aria-selected="true"] { background: var(--positive-soft); color: var(--forest); }
+    .stock-action-option[data-active="true"] { outline: 2px solid #b7d4be; outline-offset: -2px; }
+    .stock-action-option:hover { background: #f1f6f1; }
+    #stockDialog { max-height: 90dvh; overflow-y: auto; }
+    .product-form { display: grid; gap: 15px; }
+    .photo-picker { display: grid; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 15px; }
+    .photo-picker legend { padding: 0 6px; font-size: .9rem; font-weight: 800; }
+    .photo-preview { display: grid; min-height: 130px; place-items: center; overflow: hidden; border: 1px dashed #cbd8cc; border-radius: 12px; background: #f6f9f5; color: var(--muted); text-align: center; }
+    .photo-preview img { display: block; width: 100%; max-height: 240px; object-fit: contain; }
+    .photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .photo-actions button { flex: 1 1 150px; }
+    .product-form-actions { justify-content: flex-end; padding-top: 4px; }
+    .product-form-actions button { flex: 0 1 150px; }
+    .split-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 4px; }
+    .split-fields label { font-size: .8rem; }
+    .actions { flex-wrap: wrap; }
+    .actions > button { flex: 1 1 120px; }
+    .secondary { border: 1px solid #e0e8e1; background: #f1f5f1; color: #314238; }
+    #completeSale { flex: 1 1 100%; min-height: 52px; background: var(--positive-hover); font-size: .98rem; white-space: nowrap; }
+    .desktop-cart { position: sticky; top: 14px; }
+    .list { display: grid; gap: 9px; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; margin-bottom: 13px; }
+    .movement-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .movement-details strong { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+    .movement-balance { display: grid; justify-items: end; gap: 3px; white-space: nowrap; text-align: right; }
+    .movement-balance strong { font-variant-numeric: tabular-nums; }
+    .movement-balance .movement-positive { color: var(--positive); }
+    .movement-balance .movement-negative { color: var(--negative); }
+    .movement-balance span { color: var(--muted); font-size: .76rem; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 14px 0; }
+    .metric { padding: 14px; border: 1px solid #e6ece6; border-radius: 13px; background: #f6f9f5; }
+    .metric span, .metric strong { display: block; }
+    .metric span { margin-bottom: 6px; color: var(--muted); font-size: .8rem; }
+    dialog { width: min(430px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: 0 24px 70px #10281b40; }
+    dialog::backdrop { background: #10281b88; backdrop-filter: blur(3px); }
+    dialog form { display: grid; gap: 12px; }
+    .empty { padding: 24px 8px; color: var(--muted); text-align: center; }
+    .mobile-cart { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+      button.secondary:hover:not(:disabled) { border-color: #cddbd0; background: #e9f0ea; box-shadow: 0 5px 14px #183d2b10; }
+      button.negative-action:hover:not(:disabled), button.negative:hover:not(:disabled), button.danger:hover:not(:disabled), .stock-remove:hover:not(:disabled) {
+        border-color: #e8bcb7;
+        background: #ffe6e3;
+        color: var(--negative-hover);
+        box-shadow: 0 5px 14px #9f33251a;
+      }
+      .tabs button:hover:not(:disabled) { background: #eef3ef; box-shadow: none; }
+      .tabs button[aria-selected="true"]:hover:not(:disabled) { background: #1d5038; color: #fff; }
+      .product:hover:not(:disabled) { transform: translateY(-2px); border-color: #a8c9ae; background: #fcfffc; box-shadow: 0 10px 24px #204a2d12; }
+      .payment-choice:hover:not(:disabled):not([aria-pressed="true"]) { transform: translateY(-1px); border-color: #bfd4c3; background: #f7faf7; box-shadow: none; }
+      .payment-choice[aria-pressed="true"]:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 0 0 1px var(--payment-color), 0 5px 12px #183d2b12; }
+    }
+    @media (max-width: 1000px) {
+      .billing-layout { grid-template-columns: minmax(0, 1.25fr) minmax(320px, .95fr); }
+      .payment-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (min-width: 700px) {
+      .preview-dialog { height: min(98dvh, 920px); max-height: min(98dvh, 920px); }
+    }
+    @media (max-width: 820px) {
+      .shell { padding: 16px 16px 34px; }
+      .billing-layout { grid-template-columns: 1fr; }
+      .desktop-cart { position: static; order: 2; }
+      .product-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+      .payment-options { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 10px 10px 24px; }
+      .panel, .card { padding: 15px; border-radius: 15px; }
+      .preview-dialog { height: min(96dvh, 820px); max-height: min(96dvh, 820px); padding: 8px; }
+      .preview-dialog .dialog-heading { margin-bottom: 8px; padding-bottom: 8px; }
+      .preview-dialog .dialog-heading h2 { font-size: 1.35rem; }
+      .receipt { padding: 10px 12px; }
+      .receipt-wordmark { font-size: 1.05rem; white-space: nowrap; }
+      .receipt-stamp { padding: 5px 6px; font-size: .55rem; letter-spacing: .04em; }
+      .receipt-company { margin-top: 5px !important; font-size: .7rem !important; }
+      .receipt-store { margin-top: 8px; padding: 7px 0; }
+      .receipt-store-name { margin-top: 3px; font-size: .9rem; }
+      .receipt-meta-cell { padding: 5px 6px; }
+      .receipt-meta-cell:nth-child(odd) { padding-left: 0; }
+      .receipt-meta-cell:nth-child(even) { padding-right: 0; padding-left: 9px; }
+      .receipt-meta-cell strong { margin-top: 2px; font-size: .74rem; }
+      .receipt-items-heading { margin-top: 9px; }
+      .receipt-items-heading h3 { font-size: 1rem; }
+      .receipt-item { padding: 7px 0; }
+      .receipt-item-main { grid-template-columns: 48px minmax(0, 1fr); gap: 9px; }
+      .receipt-item-photo { width: 48px; height: 48px; }
+      .receipt-item-name { font-size: .88rem; }
+      .receipt-pack-size { gap: 4px; margin-top: 4px; }
+      .receipt-label { font-size: .55rem; }
+      .receipt-item-pricing { gap: 4px; margin-top: 7px; padding-top: 6px; }
+      .receipt-price-cell strong { margin-top: 3px; font-size: .69rem; }
+      .receipt-summary-row { padding: 4px 0; }
+      .receipt-payment { padding: 6px 0 7px; }
+      .receipt-payment-methods { gap: 5px; margin-top: 4px; }
+      .receipt-payment-method { min-height: 24px; padding: 3px 6px; font-size: .68rem; }
+      .receipt-total { padding: 10px 9px; }
+      .receipt-total strong { font-size: 1.08rem; }
+      .receipt[data-state="preview"] .receipt-thanks { display: none; }
+      .preview-dialog .receipt-actions { padding-top: 8px; }
+      .topbar { align-items: flex-start; gap: 12px; padding: 16px; border-radius: 16px; }
+      .topbar .brand h1 { font-size: 1.3rem; }
+      .topbar .actions { justify-content: flex-end; gap: 6px; }
+      .topbar label { max-width: 100px; font-size: .72rem; }
+      .topbar select { min-height: 38px; padding: 6px; font-size: .8rem; }
+      .topbar #signOut { min-height: 38px; padding: 7px 10px; font-size: .8rem; }
+      .status { gap: 7px; padding: 11px 12px; font-size: .82rem; }
+      .tabs { width: 100%; }
+      .tabs button { padding: 8px 11px; font-size: .82rem; }
+      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .product strong, .product span { margin-right: 9px; margin-left: 9px; }
+      .payment-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .payment-choice { min-height: 72px; }
+      .split-fields { grid-template-columns: 1fr 1fr; }
+      .cart-row { grid-template-columns: 1fr; }
+      .cart-actions { justify-content: flex-end; }
+      .mobile-cart {
+        position: sticky;
+        bottom: 8px;
+        z-index: 3;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 11px;
+        border: 1px solid #d5e5d8;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 8px 28px #10281b20;
+      }
+      .mobile-cart strong { display: block; color: var(--forest); font-variant-numeric: tabular-nums; }
+      .history-subtabs button { flex: 1; }
+      .stock-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .stock-actions > button:not(.stock-remove) { max-width: 112px; padding: 9px 10px; font-size: .78rem; }
+      .sale-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+      .sale-actions { min-width: 78px; }
+      .sale-actions button { min-width: 78px; padding: 8px 10px; }
+      .movement-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+      .movement-balance span { font-size: .72rem; }
+    }
+    @media (max-width: 380px) {
+      .payment-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .payment-choice:last-child { grid-column: span 2; }
+      .topbar .actions { align-items: flex-end; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #previewDialog[open] { position: absolute; inset: 0; display: block; width: 100%; max-width: none; height: auto; max-height: none; overflow: visible; margin: 0; border: 0; padding: 0; border-radius: 0; box-shadow: none; }
+      #receipt, #receipt * { visibility: visible !important; }
+      #receipt { position: absolute; inset: 0 auto auto 0; width: 80mm; max-width: 80mm; height: auto; overflow: visible; margin: 0; border: 0; padding: 0; box-shadow: none; }
+      .receipt-actions { display: none !important; }
+      body.report-print #reportOutput, body.report-print #reportOutput * { visibility: visible !important; }
+      body.report-print #reportOutput { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 12px; }
+      body.report-print #receipt { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="panel auth" id="authPanel">
+      <div class="brand"><strong>NATURA HONEY</strong><span>Dedicated Franchise POS</span></div>
+      <h1>Sign in</h1>
+      <p class="muted">Use your Natura franchise account. Access is limited to the assigned location.</p>
+      <p class="muted" id="emulatorNotice" hidden>Local emulator mode: sign-in and POS data are not connected to production.</p>
+      <div class="notice" id="authNotice" hidden></div>
+      <form id="loginForm">
+        <label>Franchise store<select id="loginLocation" autocomplete="organization" required><option value="">Loading stores...</option></select></label>
+        <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <button id="loginButton" type="submit">Sign in</button>
+      </form>
+      <button id="resetPassword" class="secondary" type="button" style="margin-top:10px">Reset password</button>
+    </section>
+
+    <section id="posPanel" hidden>
+      <header class="topbar">
+        <div class="brand"><strong>NATURA HONEY</strong><h1>Franchise POS</h1></div>
+        <div class="actions"><button id="signOut" class="secondary" type="button">Log out</button></div>
+      </header>
+      <div class="status">
+        <span class="pill" id="connectionStatus">Checking connection</span>
+        <strong id="locationName">Assigned location</strong>
+        <span class="muted" id="userLabel"></span>
+        <span class="muted" id="syncLabel"></span>
+        <span class="muted" id="pendingLabel">Pending sync: 0</span>
+      </div>
+      <div class="notice" id="notice" aria-live="polite" hidden></div>
+      <nav class="tabs" aria-label="POS sections">
+        <button type="button" data-view="sale" aria-selected="true">New Sale</button>
+        <button type="button" data-view="stock" id="stockTab">Stock</button>
+        <button type="button" data-view="history" id="historyTab">History</button>
+        <button type="button" data-view="reports" id="reportsTab">Reports</button>
+      </nav>
+      <section class="view active" data-panel="sale">
+        <div class="billing-layout">
+          <div class="card">
+            <div class="product-heading">
+              <div><h2>Products</h2><p class="muted">Tap a product to add it to the bill.</p></div>
+              <button id="addProduct" class="secondary" type="button" hidden>＋ Add product</button>
+            </div>
+            <input id="productSearch" type="search" placeholder="Search products" aria-label="Search products">
+            <div class="product-grid" id="productGrid"></div>
+          </div>
+          <div class="card desktop-cart">
+            <h2>Current bill</h2>
+            <div id="cart"></div>
+            <div class="bill-totals">
+              <div><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+              <div><span>Tax</span><strong id="taxTotal">₹0.00</strong></div>
+              <div class="grand"><span>Payable</span><strong id="billTotal">₹0.00</strong></div>
+            </div>
+            <section class="payment-section" aria-labelledby="paymentTitle">
+              <div class="payment-heading"><h3 id="paymentTitle">Payment method</h3><span>Choose how they paid</span></div>
+              <input id="paymentMethod" type="hidden" value="cash">
+              <div class="payment-options" id="paymentOptions" role="group" aria-labelledby="paymentTitle">
+                <button class="payment-choice" type="button" data-payment-method="cash" aria-pressed="true"><span class="payment-symbol" aria-hidden="true">₹</span><span class="payment-name">Cash</span></button>
+                <button class="payment-choice" type="button" data-payment-method="upi" aria-pressed="false"><span class="payment-symbol" aria-hidden="true">U</span><span class="payment-name">UPI</span></button>
+                <button class="payment-choice" type="button" data-payment-method="card" aria-pressed="false"><span class="payment-symbol" aria-hidden="true">▰</span><span class="payment-name">Card</span></button>
+                <button class="payment-choice" type="button" data-payment-method="other" aria-pressed="false"><span class="payment-symbol" aria-hidden="true">•••</span><span class="payment-name">Other</span></button>
+                <button class="payment-choice" type="button" data-payment-method="split" aria-pressed="false"><span class="payment-symbol" aria-hidden="true">＋</span><span class="payment-name">Split</span></button>
+              </div>
+            </section>
+            <div id="splitFields" class="split-fields" hidden>
+              <label>Cash (₹)<input data-payment-amount="cash" type="number" min="0" step="0.01" inputmode="decimal"></label>
+              <label>UPI (₹)<input data-payment-amount="upi" type="number" min="0" step="0.01" inputmode="decimal"></label>
+              <label>Card (₹)<input data-payment-amount="card" type="number" min="0" step="0.01" inputmode="decimal"></label>
+              <label>Other (₹)<input data-payment-amount="other" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            </div>
+            <div class="actions" style="margin-top:12px">
+              <button id="clearBill" class="negative-action" type="button">Clear Bill</button>
+              <button id="previewBill" class="secondary" type="button">Preview Bill</button>
+              <button id="checkSaleStatus" class="secondary" type="button" hidden>Check saved status</button>
+              <button id="completeSale" type="button">Complete Sale</button>
+            </div>
+          </div>
+        </div>
+        <div class="mobile-cart" id="mobileCart">
+          <div><span id="mobileCount">0 items</span><strong id="mobileTotal">₹0.00</strong></div>
+        </div>
+      </section>
+      <section class="view" data-panel="stock">
+        <div class="card"><h2>Stock at this location</h2><div class="list" id="stockList"></div></div>
+      </section>
+      <section class="view" data-panel="history">
+        <div class="card">
+          <h2>History</h2>
+          <div class="history-subtabs" role="group" aria-label="History type">
+            <button type="button" id="stockHistoryTab" data-history-view="stockHistory" aria-controls="stockHistoryPanel" aria-pressed="true">Stock</button>
+            <button type="button" id="salesHistoryTab" data-history-view="salesHistory" aria-controls="salesHistoryPanel" aria-pressed="false">Sales</button>
+          </div>
+          <section class="history-panel" id="stockHistoryPanel" data-history-panel="stockHistory">
+            <h2>Stock movements</h2>
+            <div class="filters"><input id="movementSearch" type="search" placeholder="Search movement or product"><select id="movementType" aria-label="Filter stock movements by action"><option value="">All actions</option><option value="sale">Sale</option><option value="count">Physical count</option><option value="received">Stock received</option><option value="damaged">Damaged stock</option><option value="returned">Stock returned</option></select></div>
+            <div class="list" id="movementList"></div>
+          </section>
+          <section class="history-panel" id="salesHistoryPanel" data-history-panel="salesHistory" hidden>
+            <h2>Completed sales</h2>
+            <input id="salesSearch" type="search" placeholder="Search bill, item, or payment" aria-label="Search completed sales">
+            <div class="list" id="salesList"></div>
+          </section>
+        </div>
+      </section>
+      <section class="view" data-panel="reports">
+        <div class="card">
+          <h2>Location reports</h2>
+          <div class="filters">
+            <label>From<input id="reportStart" type="date"></label>
+            <label>To<input id="reportEnd" type="date"></label>
+          </div>
+          <div class="actions"><button id="runReport" type="button">Update Report</button><button id="exportReport" class="secondary" type="button">Export CSV</button><button id="printReport" class="secondary" type="button">Print / Save PDF</button></div>
+          <div id="reportOutput"></div>
+          <p class="muted">Reports use the authorized sales and stock history currently loaded for this location. Payment methods are recorded, not independently verified.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <dialog id="previewDialog" class="preview-dialog" aria-labelledby="previewDialogTitle">
+    <header class="dialog-heading">
+      <div><span class="dialog-eyebrow" id="previewDialogEyebrow">Review before saving</span><h2 id="previewDialogTitle">Bill preview</h2></div>
+      <button id="closePreview" class="icon-button" type="button" aria-label="Close bill preview">×</button>
+    </header>
+    <article class="receipt" id="receipt" hidden></article>
+    <div id="receiptActions" class="actions receipt-actions"></div>
+  </dialog>
+  <dialog id="productDialog" class="product-dialog" aria-labelledby="productDialogTitle">
+    <header class="dialog-heading">
+      <div><span class="dialog-eyebrow">Location catalog</span><h2 id="productDialogTitle">Add product</h2></div>
+      <button id="closeProductDialog" class="icon-button" type="button" aria-label="Close add product form">×</button>
+    </header>
+    <div id="productNotice" class="notice" role="status" hidden></div>
+    <form id="productForm" class="product-form">
+      <label>Product name<input id="newProductName" type="text" maxlength="120" autocomplete="off" required></label>
+      <div class="filters">
+        <label>Pack size<input id="newProductPackSize" type="text" maxlength="60" placeholder="e.g. 250 g" required></label>
+        <label>Price (₹)<input id="newProductPrice" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" required></label>
+      </div>
+      <fieldset class="photo-picker">
+        <legend>Product photo</legend>
+        <div class="photo-preview" id="productPhotoPreview">Choose an image or take a photo</div>
+        <div class="photo-actions">
+          <button id="chooseProductPhoto" class="secondary" type="button">Upload image</button>
+          <button id="captureProductPhoto" class="secondary" type="button">Take photo</button>
+        </div>
+        <input id="productPhotoUpload" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input id="productPhotoCamera" type="file" accept="image/*" capture="environment" hidden>
+        <p id="productPhotoStatus" class="muted" aria-live="polite">JPG, PNG or WebP, up to 5 MB.</p>
+      </fieldset>
+      <div class="actions product-form-actions">
+        <button id="cancelProduct" class="secondary" type="button">Cancel</button>
+        <button id="saveProduct" type="submit">Save product</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="stockDialog">
+    <form id="stockForm">
+      <h2 id="stockDialogTitle">Stock movement</h2>
+      <p class="muted" id="stockDialogProduct"></p>
+      <div class="stock-action-field">
+        <span id="stockActionLabel" class="stock-action-label">Stock action</span>
+        <div class="stock-action-picker" id="stockActionPicker">
+          <select id="stockAction" tabindex="-1" aria-hidden="true" hidden>
+            <option value="count">Set current count</option>
+            <option value="received">Receive stock</option>
+            <option value="damaged">Mark as damaged</option>
+            <option value="returned">Add returned stock</option>
+          </select>
+          <button id="stockActionTrigger" class="stock-action-trigger" type="button" role="combobox" aria-labelledby="stockActionLabel stockActionValue" aria-haspopup="listbox" aria-expanded="false" aria-controls="stockActionOptions" aria-activedescendant="stockActionOption-count">
+            <span id="stockActionValue">Set current count</span>
+            <svg class="stock-action-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="stockActionOptions" class="stock-action-options" role="listbox" aria-labelledby="stockActionLabel" hidden>
+            <div id="stockActionOption-count" class="stock-action-option" role="option" data-stock-action-option="count" aria-selected="true" tabindex="-1">Set current count</div>
+            <div id="stockActionOption-received" class="stock-action-option" role="option" data-stock-action-option="received" aria-selected="false" tabindex="-1">Receive stock</div>
+            <div id="stockActionOption-damaged" class="stock-action-option" role="option" data-stock-action-option="damaged" aria-selected="false" tabindex="-1">Mark as damaged</div>
+            <div id="stockActionOption-returned" class="stock-action-option" role="option" data-stock-action-option="returned" aria-selected="false" tabindex="-1">Add returned stock</div>
+          </div>
+        </div>
+      </div>
+      <p class="muted" id="stockActionHelp">Enter the total quantity physically on hand.</p>
+      <label id="stockQuantityLabel">Current count<input id="stockQuantity" type="number" min="0" max="100000" step="1" inputmode="numeric" required></label>
+      <div class="actions"><button id="saveStock" type="submit">Save movement</button><button id="cancelStock" class="secondary" type="button">Cancel</button></div>
+    </form>
+  </dialog>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDuF6bdqprddsE871GuOablXPYqXI_HJxc",
+      authDomain: "hexahoney-96aed.firebaseapp.com",
+      projectId: "hexahoney-96aed",
+      storageBucket: "hexahoney-96aed.firebasestorage.app",
+      messagingSenderId: "700458850837",
+      appId: "1:700458850837:web:0eb4fca98a5f4acc2d0c1c",
+      measurementId: "G-MQGKK9709H"
+    };
+    const useLocalEmulators = ["localhost", "127.0.0.1"].includes(location.hostname) &&
+      new URLSearchParams(location.search).get("emulator") === "1";
+    if (!firebase.apps.length) {
+      firebase.initializeApp(useLocalEmulators
+        ? { ...firebaseConfig, projectId: "demo-franchise-pos" }
+        : firebaseConfig);
+    }
+    if (useLocalEmulators) {
+      firebase.auth().useEmulator("http://127.0.0.1:9099");
+      firebase.firestore().useEmulator("127.0.0.1", 8080);
+      firebase.storage().useEmulator("127.0.0.1", 9199);
+      firebase.app().functions("asia-south1").useEmulator("127.0.0.1", 5001);
+      document.getElementById("emulatorNotice").hidden = false;
+    }
+  </script>
+  <script src="/franchise-pos.js"></script>
+</body>
+</html>

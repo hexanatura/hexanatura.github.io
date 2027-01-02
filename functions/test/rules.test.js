@@ -60,6 +60,35 @@ before(async () => {
         locationId: "shop-two",
         locationName: "Shop Two"
       }),
+      db.doc("franchiseManagers/product-manager").set({
+        status: "active",
+        locationId: "shop-one",
+        permissions: { canManageProducts: true, canSell: true, canViewStock: true }
+      }),
+      db.doc("franchiseManagers/invalid-manager").set({
+        status: "active",
+        locationId: "shop-one",
+        permissions: {
+          canSell: false,
+          canViewStock: false,
+          canManageStock: true,
+          canViewSales: false,
+          canViewReports: false,
+          canManageProducts: true
+        }
+      }),
+      db.doc("franchiseManagers/restricted-manager").set({
+        status: "active",
+        locationId: "shop-one",
+        permissions: {
+          canSell: true,
+          canViewStock: false,
+          canManageStock: false,
+          canViewSales: false,
+          canViewReports: false,
+          canManageProducts: false
+        }
+      }),
       db.doc("franchiseManagers/disabled-manager").set({
         status: "disabled",
         locationId: "shop-one"
@@ -82,7 +111,16 @@ before(async () => {
         photoPath: "franchise-products/shop-one/upload-product/photo.png",
         photoUrl: "",
         active: false,
-        createdBy: "manager-one"
+        createdBy: "product-manager"
+      }),
+      db.doc("localLocations/shop-one/products/invalid-manager-product").set({
+        name: "Invalid Permission Honey",
+        packSize: "250 g",
+        pricePaise: 12000,
+        photoPath: "franchise-products/shop-one/invalid-manager-product/photo.png",
+        photoUrl: "",
+        active: false,
+        createdBy: "invalid-manager"
       }),
       db.doc("localLocations/shop-two/products/other-shop-product").set({
         name: "Other Shop Honey",
@@ -170,6 +208,10 @@ describe("Firestore security rules", () => {
     await assertSucceeds(adminDb.doc("admins/admin").get());
     await assertSucceeds(adminDb.collection("localLocations").get());
     await assertSucceeds(adminDb.doc("localLocations/shop-one/dailyStock/2026-04-05").get());
+    await assertSucceeds(adminDb.doc("localDailyReports/2026-04-05_shop-one").get());
+    await assertSucceeds(adminDb.doc("localStockTransfers/transfer-one").get());
+    await assertFails(adminDb.doc("localDailyReports/2026-04-05_shop-one").set({ netRevenuePaise: 1 }));
+    await assertFails(adminDb.doc("localStockTransfers/transfer-one").set({ status: "received" }));
   });
 
   it("keeps local catalog writes and sales creation server-only", async () => {
@@ -188,6 +230,7 @@ describe("Firestore security rules", () => {
     const otherManagerDb = environment.authenticatedContext("manager-two", { email_verified: true }).firestore();
     const unprovisionedDb = environment.authenticatedContext("alice", { email_verified: false }).firestore();
     const disabledDb = environment.authenticatedContext("disabled-manager", { email_verified: true }).firestore();
+    const restrictedDb = environment.authenticatedContext("restricted-manager").firestore();
 
     await assertSucceeds(managerDb.doc("localLocations/shop-one").get());
     await assertFails(managerDb.doc("localLocations/shop-two").get());
@@ -204,6 +247,8 @@ describe("Firestore security rules", () => {
     await assertFails(managerDb.doc("localSales/sale-shop-two").get());
     await assertSucceeds(managerDb.doc("localStockMovements/movement-shop-one").get());
     await assertFails(managerDb.doc("localStockMovements/movement-shop-two").get());
+    await assertFails(managerDb.doc("localDailyReports/2026-04-05_shop-one").get());
+    await assertFails(managerDb.doc("localStockTransfers/transfer-one").get());
 
     await assertSucceeds(managerDb.collection("localSales").where("locationId", "==", "shop-one").get());
     await assertFails(managerDb.collection("localSales").where("locationId", "==", "shop-two").get());
@@ -211,6 +256,7 @@ describe("Firestore security rules", () => {
     await assertFails(managerDb.doc("localLocations/shop-one").update({ name: "Changed" }));
     await assertFails(managerDb.doc("localLocations/shop-one/stock/active-product").set({ balance: 999 }));
     await assertFails(managerDb.doc("localLocations/shop-one/products/shop-product").update({ pricePaise: 1 }));
+    await assertFails(managerDb.doc("localLocations/shop-one/products/unauthorized").set({}));
     await assertFails(managerDb.doc("localLocations/shop-two/hiddenProducts/shared_active-product").set({
       productId: "active-product",
       source: "shared",
@@ -233,10 +279,16 @@ describe("Firestore security rules", () => {
     await assertFails(managerDb.doc("orders/private-order").get());
     await assertFails(unprovisionedDb.doc("localLocations/shop-one").get());
     await assertFails(disabledDb.doc("localLocations/shop-one").get());
+    await assertSucceeds(restrictedDb.doc("localLocations/shop-one").get());
+    await assertSucceeds(restrictedDb.doc("localLocations/shop-one/products/shop-product").get());
+    await assertFails(restrictedDb.doc("localLocations/shop-one/stock/active-product").get());
+    await assertFails(restrictedDb.doc("localSales/sale-shop-one").get());
+    await assertFails(restrictedDb.doc("localStockMovements/movement-shop-one").get());
   });
 
   it("allows managers to create and archive products only in their assigned shop", async () => {
-    const managerDb = environment.authenticatedContext("manager-one", { email_verified: false }).firestore();
+    const managerDb = environment.authenticatedContext("product-manager", { email_verified: false }).firestore();
+    const invalidManagerDb = environment.authenticatedContext("invalid-manager").firestore();
     const productId = "manager-created-product";
     const productRef = managerDb.doc(`localLocations/shop-one/products/${productId}`);
     await assertSucceeds(productRef.set({
@@ -246,7 +298,7 @@ describe("Firestore security rules", () => {
       photoPath: `franchise-products/shop-one/${productId}/photo.jpg`,
       photoUrl: "",
       active: false,
-      createdBy: "manager-one",
+      createdBy: "product-manager",
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }));
@@ -256,12 +308,20 @@ describe("Firestore security rules", () => {
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }));
     await assertFails(productRef.update({ pricePaise: 1 }));
-    await assertSucceeds(productRef.update({
+    await environment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc(`localLocations/shop-one/stock/${productId}`).set({ balance: 2 });
+    });
+    const archive = {
       active: false,
-      removedBy: "manager-one",
+      removedBy: "product-manager",
       removedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }));
+    };
+    await assertFails(productRef.update(archive));
+    await environment.withSecurityRulesDisabled(async context => {
+      await context.firestore().doc(`localLocations/shop-one/stock/${productId}`).update({ balance: 0 });
+    });
+    await assertSucceeds(productRef.update(archive));
     await assertFails(productRef.delete());
     await assertFails(productRef.update({
       active: true,
@@ -276,7 +336,18 @@ describe("Firestore security rules", () => {
       photoPath: "franchise-products/shop-two/forged/photo.jpg",
       photoUrl: "",
       active: false,
-      createdBy: "manager-one",
+      createdBy: "product-manager",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }));
+    await assertFails(invalidManagerDb.doc("localLocations/shop-one/products/invalid-manager-created").set({
+      name: "Invalid Permission Product",
+      packSize: "250 g",
+      pricePaise: 12000,
+      photoPath: "franchise-products/shop-one/invalid-manager-created/photo.png",
+      photoUrl: "",
+      active: false,
+      createdBy: "invalid-manager",
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }));
@@ -361,7 +432,8 @@ describe("Storage security rules", () => {
   });
 
   it("scopes franchise product photo uploads to an incomplete product in the manager's shop", async () => {
-    const managerStorage = environment.authenticatedContext("manager-one", { email_verified: false }).storage();
+    const managerStorage = environment.authenticatedContext("product-manager", { email_verified: false }).storage();
+    const invalidManagerStorage = environment.authenticatedContext("invalid-manager").storage();
     const otherManagerStorage = environment.authenticatedContext("manager-two").storage();
     const ownPhoto = managerStorage.ref("franchise-products/shop-one/upload-product/photo.png");
     await assertSucceeds(ownPhoto.putString("aGVsbG8=", "base64", { contentType: "image/png" }));
@@ -369,6 +441,8 @@ describe("Storage security rules", () => {
     await assertFails(otherManagerStorage.ref("franchise-products/shop-one/upload-product/other.png")
       .putString("aGVsbG8=", "base64", { contentType: "image/png" }));
     await assertFails(managerStorage.ref("franchise-products/shop-two/other-shop-product/photo.png")
+      .putString("aGVsbG8=", "base64", { contentType: "image/png" }));
+    await assertFails(invalidManagerStorage.ref("franchise-products/shop-one/invalid-manager-product/photo.png")
       .putString("aGVsbG8=", "base64", { contentType: "image/png" }));
   });
 });
