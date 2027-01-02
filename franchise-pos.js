@@ -1,8 +1,9 @@
 (function () {
-  const auth = firebase.auth();
-  const db = firebase.firestore();
-  const storage = firebase.storage();
-  const functions = firebase.app().functions("asia-south1");
+  const app = window.franchiseFirebaseApp || firebase.app();
+  const auth = app.auth();
+  const db = app.firestore();
+  const storage = app.storage();
+  const functions = app.functions("asia-south1");
   const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
   const splitPaymentError = "Split payment amounts must be at least two methods and equal the payable total.";
   const defaultPermissions = {
@@ -45,6 +46,7 @@
   const state = {
     user: null,
     access: null,
+    adminLocations: [],
     requestedLocationId: "",
     pendingAuthNotice: "",
     permissions: {},
@@ -330,6 +332,7 @@
 
   function clearLocationData() {
     state.access = null;
+    state.adminLocations = [];
     state.permissions = {};
     state.location = null;
     state.products = [];
@@ -338,17 +341,40 @@
     state.movements = [];
     state.cart.clear();
     state.fresh = { location: false, products: false, stock: false };
+    byId("adminLocationPicker").hidden = true;
+    byId("adminSetupNotice").hidden = true;
+    byId("posTabs").hidden = false;
     renderAll();
   }
 
   function pendingKey() {
-    return state.user ? `naturaFranchisePendingSale:${state.user.uid}` : "";
+    return state.user && state.access?.locationId
+      ? `naturaFranchisePendingSale:${state.user.uid}:${state.access.locationId}`
+      : "";
   }
 
   function restorePendingSale() {
     const key = pendingKey();
     if (!key) return;
-    const raw = localStorage.getItem(key);
+    let raw = localStorage.getItem(key);
+    const oldKey = `naturaFranchisePendingSale:${state.user.uid}`;
+    if (!raw) {
+      const oldRaw = localStorage.getItem(oldKey);
+      if (oldRaw) {
+        try {
+          const oldPending = JSON.parse(oldRaw);
+          if (oldPending.payload?.locationId === state.access.locationId) {
+            raw = oldRaw;
+            localStorage.setItem(key, raw);
+            localStorage.removeItem(oldKey);
+          } else if (state.access.role !== "admin") {
+            raw = oldRaw;
+          }
+        } catch {
+          raw = oldRaw;
+        }
+      }
+    }
     if (!raw) return;
     try {
       const pending = JSON.parse(raw);
@@ -440,13 +466,13 @@
         select.add(option);
       });
       if (!locations.length) {
-        select.add(new Option("No active stores available", ""));
-        notice("No active franchise stores are available. Contact the Natura administrator.", "error");
+        select.add(new Option("No active franchise stores available", ""));
+        notice("No Franchise Stores are listed. Owner/Admin accounts can still sign in and access active locations.", "info");
       }
     } catch (error) {
       console.error("Could not load franchise store options.", error);
       select.replaceChildren(new Option("Stores unavailable", ""));
-      notice("Could not load the store list. Reconnect and try again.", "error");
+      notice("Could not load the store list. You can still sign in; your assigned location will be checked securely.", "info");
     }
   }
 
@@ -554,8 +580,54 @@
           })
       );
     }
-    subscribeToAccess();
+    if (state.access.role !== "admin") subscribeToAccess();
     updateConnection();
+  }
+
+  async function activateAdminLocation(location) {
+    if (state.access?.role !== "admin" || !state.user || !location) return;
+    if (state.pendingSale || state.cart.size) {
+      byId("adminLocationSelect").value = state.access.locationId || "";
+      notice("Finish or clear the current bill before switching locations.", "error");
+      return;
+    }
+
+    const uid = state.user.uid;
+    stopListeners();
+    state.access = {
+      ...state.access,
+      locationId: location.id,
+      locationName: location.name || "Unnamed location"
+    };
+    state.products = [];
+    state.stock = new Map();
+    state.sales = [];
+    state.movements = [];
+    state.cart.clear();
+    state.pendingSale = null;
+    state.retryAllowed = false;
+    state.fresh = { location: false, products: false, stock: false };
+    state.lastSyncedAt = null;
+    byId("adminLocationSelect").value = location.id;
+    byId("locationName").textContent = location.name || "Unnamed location";
+    byId("adminSetupNotice").hidden = true;
+    byId("posTabs").hidden = false;
+    localStorage.setItem("naturaFranchiseAdminLocation", location.id);
+    renderAll();
+
+    restorePendingSale();
+    try {
+      if (state.permissions.canSell) {
+        await functions.httpsCallable("initializeFranchiseCatalog")({ locationId: location.id });
+      }
+    } catch (error) {
+      console.error("Could not initialize the selected admin location catalog.", error);
+      notice(error.message || "Could not initialize this location's catalog.", "error");
+    }
+    if (state.user?.uid !== uid ||
+        state.access?.role !== "admin" ||
+        state.access.locationId !== location.id) return;
+    startLocationListeners();
   }
 
   async function handleAuthState(user) {
@@ -564,13 +636,19 @@
     state.retryAllowed = false;
     clearLocationData();
     state.user = user;
-    byId("authPanel").hidden = Boolean(user);
+    byId("authPanel").hidden = false;
     byId("posPanel").hidden = true;
     if (!user) {
+      byId("loginForm").hidden = false;
+      byId("resetPassword").hidden = false;
+      byId("authChecking").hidden = true;
       notice(state.pendingAuthNotice || "");
       state.pendingAuthNotice = "";
       return;
     }
+    byId("loginForm").hidden = true;
+    byId("resetPassword").hidden = true;
+    byId("authChecking").hidden = false;
     state.pendingAuthNotice = "";
     notice("");
     byId("userLabel").textContent = user.displayName || user.email || "Signed in";
@@ -581,11 +659,55 @@
       );
       if (auth.currentUser?.uid !== user.uid || state.user?.uid !== user.uid) return;
       const access = response.data || {};
+      if (access.role === "admin" && access.status === "active") {
+        const snapshot = await db.collection("localLocations").get();
+        if (auth.currentUser?.uid !== user.uid || state.user?.uid !== user.uid) return;
+        state.adminLocations = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() }))
+          .filter(location => location.active !== false)
+          .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+        state.access = {
+          ...access,
+          locationId: "",
+          locationName: "",
+          locations: state.adminLocations
+        };
+        state.permissions = { ...defaultPermissions, canManageProducts: true };
+        byId("adminLocationPicker").hidden = !state.adminLocations.length;
+        byId("adminLocationSelect").replaceChildren(
+          ...state.adminLocations.map(location => new Option(location.name || "Unnamed location", location.id))
+        );
+        byId("authPanel").hidden = true;
+        byId("posPanel").hidden = false;
+        byId("authChecking").hidden = true;
+        byId("userLabel").textContent = "Owner/Admin - all locations";
+        applyPermissions();
+
+        if (!state.adminLocations.length) {
+          byId("locationName").textContent = "No active locations";
+          byId("adminSetupNotice").hidden = false;
+          byId("posTabs").hidden = true;
+          updateConnection();
+          return;
+        }
+
+        const savedLocationId = localStorage.getItem("naturaFranchiseAdminLocation");
+        const selected = state.adminLocations.find(location => location.id === requestedLocationId) ||
+          state.adminLocations.find(location => location.id === savedLocationId) ||
+          state.adminLocations.find(location =>
+            location.locationType === "mainOffice" ||
+            String(location.name || "").trim().toLowerCase() === "main office"
+          ) ||
+          state.adminLocations[0];
+        state.requestedLocationId = "";
+        await activateAdminLocation(selected);
+        return;
+      }
       if (access.role !== "franchiseManager" || access.status !== "active" || !access.locationId) {
-        await auth.signOut();
-        notice(access.status === "disabled"
+        state.pendingAuthNotice = access.status === "disabled"
           ? "Franchise access is disabled. Contact the Natura administrator."
-          : "This POS is only available to an approved franchise account.", "error");
+          : "This POS is only available to an approved franchise account.";
+        await auth.signOut();
         return;
       }
       if (requestedLocationId && access.locationId !== requestedLocationId) {
@@ -599,6 +721,9 @@
       state.permissions = { ...defaultPermissions, ...(access.permissions || {}) };
       byId("posPanel").hidden = false;
       byId("authPanel").hidden = true;
+      byId("authChecking").hidden = true;
+      byId("adminSetupNotice").hidden = true;
+      byId("posTabs").hidden = false;
       applyPermissions();
       restorePendingSale();
       if (state.permissions.canSell) {
@@ -1755,19 +1880,25 @@
   }
 
   function bind() {
+    byId("adminLocationSelect").addEventListener("change", event => {
+      const location = state.adminLocations.find(item => item.id === event.target.value);
+      if (location) {
+        void activateAdminLocation(location).catch(error => {
+          console.error("Could not switch the admin POS location.", error);
+          notice(error.message || "Could not switch locations.", "error");
+        });
+      }
+    });
     byId("loginForm").addEventListener("submit", async event => {
       event.preventDefault();
       byId("loginButton").disabled = true;
       try {
         state.requestedLocationId = byId("loginLocation").value;
-        if (!state.requestedLocationId) throw new Error("Choose your franchise store.");
         await auth.signInWithEmailAndPassword(byId("loginEmail").value.trim(), byId("loginPassword").value);
       } catch (error) {
         state.requestedLocationId = "";
         console.error("Franchise sign-in failed.", error);
-        notice(error.message === "Choose your franchise store."
-          ? error.message
-          : "Email or password is not correct, or this account is unavailable.", "error");
+        notice("Email or password is not correct, or this account is unavailable.", "error");
       } finally {
         byId("loginButton").disabled = false;
       }

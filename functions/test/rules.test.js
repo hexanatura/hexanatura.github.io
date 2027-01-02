@@ -231,6 +231,7 @@ describe("Firestore security rules", () => {
     await assertSucceeds(adminDb.doc("orders/private-order").get());
     await assertSucceeds(adminDb.doc("admins/admin").get());
     await assertSucceeds(adminDb.collection("localLocations").get());
+    await assertSucceeds(adminDb.doc("localLocations/main-office").get());
     await assertSucceeds(adminDb.doc("localLocations/shop-one/dailyStock/2026-04-05").get());
     await assertSucceeds(adminDb.doc("localDailyReports/2026-04-05_shop-one").get());
     await assertSucceeds(adminDb.doc("localStockTransfers/transfer-one").get());

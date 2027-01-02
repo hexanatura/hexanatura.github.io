@@ -137,6 +137,9 @@
       border-radius: 15px;
       background: #fff;
     }
+    .admin-location-picker { display: grid; gap: 5px; min-width: min(230px, 100%); }
+    .admin-location-picker label { color: var(--ink); font-size: .75rem; }
+    .admin-location-picker select { min-height: 38px; padding: 6px 10px; }
     #locationName { color: var(--forest); }
     .pill { padding: 6px 11px; border-radius: 999px; background: var(--positive-soft); color: #216640; font-size: .78rem; font-weight: 800; }
     .pill.offline { background: var(--negative-soft); color: var(--negative); }
@@ -517,11 +520,13 @@
     <section class="panel auth" id="authPanel">
       <div class="brand"><strong>NATURA HONEY</strong><span>Dedicated Franchise POS</span></div>
       <h1>Sign in</h1>
-      <p class="muted">Use your Natura franchise account. Access is limited to the assigned location.</p>
+      <p class="muted">Use your franchise account. Managers are limited to their assigned location; Owner/Admin access is separate from the dashboard session.</p>
       <p class="muted" id="emulatorNotice" hidden>Local emulator mode: sign-in and POS data are not connected to production.</p>
       <div class="notice" id="authNotice" hidden></div>
+      <p class="muted" id="authChecking" role="status" hidden>Verifying your account...</p>
       <form id="loginForm">
-        <label>Franchise store<select id="loginLocation" autocomplete="organization" required><option value="">Loading stores...</option></select></label>
+        <label>Store (optional)<select id="loginLocation" autocomplete="organization"><option value="">Loading stores...</option></select></label>
+        <p class="muted">Choose a store or leave it blank; manager accounts are automatically limited to their assigned store.</p>
         <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
         <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
         <button id="loginButton" type="submit">Sign in</button>
@@ -537,12 +542,17 @@
       <div class="status">
         <span class="pill" id="connectionStatus">Checking connection</span>
         <strong id="locationName">Assigned location</strong>
+        <div class="admin-location-picker" id="adminLocationPicker" hidden>
+          <label for="adminLocationSelect">Owner/Admin location</label>
+          <select id="adminLocationSelect"></select>
+        </div>
         <span class="muted" id="userLabel"></span>
         <span class="muted" id="syncLabel"></span>
         <span class="muted" id="pendingLabel">Pending sync: 0</span>
       </div>
       <div class="notice" id="notice" aria-live="polite" hidden></div>
-      <nav class="tabs" aria-label="POS sections">
+      <div class="notice" id="adminSetupNotice" hidden>There are no active locations. Set up Main Office or a Franchise Store in the <a href="/dashboard.html">Owner/Admin dashboard</a>.</div>
+      <nav class="tabs" id="posTabs" aria-label="POS sections">
         <button type="button" data-view="sale" aria-selected="true">New Sale</button>
         <button type="button" data-view="stock" id="stockTab">Stock</button>
         <button type="button" data-view="history" id="historyTab">History</button>
@@ -715,16 +725,16 @@
     };
     const useLocalEmulators = ["localhost", "127.0.0.1"].includes(location.hostname) &&
       new URLSearchParams(location.search).get("emulator") === "1";
-    if (!firebase.apps.length) {
+    const franchiseApp = firebase.apps.find(app => app.name === "natura-franchise-pos") ||
       firebase.initializeApp(useLocalEmulators
         ? { ...firebaseConfig, projectId: "demo-franchise-pos" }
-        : firebaseConfig);
-    }
+        : firebaseConfig, "natura-franchise-pos");
+    window.franchiseFirebaseApp = franchiseApp;
     if (useLocalEmulators) {
-      firebase.auth().useEmulator("http://127.0.0.1:9099");
-      firebase.firestore().useEmulator("127.0.0.1", 8080);
-      firebase.storage().useEmulator("127.0.0.1", 9199);
-      firebase.app().functions("asia-south1").useEmulator("127.0.0.1", 5001);
+      franchiseApp.auth().useEmulator("http://127.0.0.1:9099");
+      franchiseApp.firestore().useEmulator("127.0.0.1", 8080);
+      franchiseApp.storage().useEmulator("127.0.0.1", 9199);
+      franchiseApp.functions("asia-south1").useEmulator("127.0.0.1", 5001);
       document.getElementById("emulatorNotice").hidden = false;
     }
   </script>
