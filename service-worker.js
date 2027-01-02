@@ -13,7 +13,7 @@ firebase.initializeApp({
     measurementId: "G-MQGKK9709H"
 });
 
-const MANAGER_CACHE = "natura-manager-shell-v5";
+const MANAGER_CACHE = "natura-manager-shell-v6";
 const MANAGER_SHELL = [
     "/dashboard.webmanifest",
     "/franchise-pos.html",

@@ -35,6 +35,7 @@ const {
 } = require("./franchiseAuthorization");
 const {
   assertManagerEmailAvailable,
+  readManagerPassword,
   removeFranchiseManagerProfile
 } = require("./franchiseManagerAccounts");
 
@@ -267,17 +268,6 @@ function readFranchiseText(value, field, maxLength) {
     throw new HttpsError("invalid-argument", `Enter a valid ${field}.`);
   }
   return value.trim();
-}
-
-function readManagerPassword(value, required = false) {
-  if (value === undefined || value === null || value === "") {
-    if (required) throw new HttpsError("invalid-argument", "Enter a manager password.");
-    return null;
-  }
-  if (typeof value !== "string" || value.length < 8 || value.length > 128) {
-    throw new HttpsError("invalid-argument", "Manager passwords must be between 8 and 128 characters.");
-  }
-  return value;
 }
 
 function readManagerPermissions(value) {
