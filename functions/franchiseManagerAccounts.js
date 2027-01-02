@@ -4,6 +4,20 @@ function normalizeEmail(value) {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+function readManagerPassword(value, required = false) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new HttpsError("invalid-argument", "Enter a manager password.");
+    return null;
+  }
+  if (typeof value !== "string" || value.length < 12 || value.length > 128 || !/[A-Z]/.test(value)) {
+    throw new HttpsError(
+      "invalid-argument",
+      "Manager passwords must be 12-128 characters and include at least one uppercase letter."
+    );
+  }
+  return value;
+}
+
 async function assertManagerEmailAvailable(db, email, excludedUid = "") {
   const normalizedEmail = normalizeEmail(email);
   const snapshot = await db.collection("franchiseManagers")
@@ -37,5 +51,6 @@ async function removeFranchiseManagerProfile(db, managerUid) {
 
 module.exports = {
   assertManagerEmailAvailable,
+  readManagerPassword,
   removeFranchiseManagerProfile
 };

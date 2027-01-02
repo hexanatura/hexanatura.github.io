@@ -22,6 +22,7 @@ const {
 } = require("../franchiseAuthorization");
 const {
   assertManagerEmailAvailable,
+  readManagerPassword,
   removeFranchiseManagerProfile
 } = require("../franchiseManagerAccounts");
 
@@ -215,6 +216,23 @@ test("manager email creation rejects duplicate profiles without case sensitivity
   );
   await assertManagerEmailAvailable(db, "SHOP.MANAGER@example.com", existingRef.id);
   await assertManagerEmailAvailable(db, "another.manager@example.com");
+});
+
+test("manager passwords match the Firebase minimum length and uppercase policy", () => {
+  assert.equal(readManagerPassword("Abcdefgh1234", true), "Abcdefgh1234");
+  assert.equal(readManagerPassword("", false), null);
+  assert.throws(
+    () => readManagerPassword("Abcdefgh123", true),
+    error => error.code === "invalid-argument"
+  );
+  assert.throws(
+    () => readManagerPassword("abcdefgh1234", true),
+    error => error.code === "invalid-argument"
+  );
+  assert.throws(
+    () => readManagerPassword("", true),
+    error => error.code === "invalid-argument"
+  );
 });
 
 test("removing a manager profile revokes franchise access", async () => {

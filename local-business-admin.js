@@ -30,6 +30,12 @@
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
+  const validateManagerPassword = (password, required = false) => {
+    if (password === "" && !required) return;
+    if (typeof password !== "string" || password.length < 12 || password.length > 128 || !/[A-Z]/.test(password)) {
+      throw new Error("Manager passwords must be 12-128 characters and include at least one uppercase letter.");
+    }
+  };
   const formatMoney = paise => new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 2
   }).format((Number(paise) || 0) / 100);
@@ -570,8 +576,8 @@
         <div class="lba-field"><label>Manager name<input name="displayName" maxlength="100" required value="${escapeHtml(manager?.displayName || "")}"></label></div>
         <div class="lba-field"><label>Login email<input name="email" type="email" maxlength="254" required value="${escapeHtml(manager?.email || "")}"></label></div>
         <div class="lba-field full"><label>Franchise Store<select name="locationId" required>${this.locationOptions(manager?.locationId || "", false, true)}</select></label><span class="lba-muted">Managers cannot access Main Office.</span></div>
-        <div class="lba-field full"><label>${manager ? "New password (optional)" : "Password for this user"}<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" ${manager ? "" : "required"}></label>
-          <span class="lba-muted">${manager ? "Leave blank to keep the current password. Existing passwords are never shown." : "Use at least 8 characters. This password is not saved in the admin database."}</span></div>
+        <div class="lba-field full"><label>${manager ? "New password (optional)" : "Password for this user"}<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" pattern="(?=.*[A-Z]).{12,128}" title="Use 12-128 characters and include at least one uppercase letter." ${manager ? "" : "required"}></label>
+          <span class="lba-muted">${manager ? "Leave blank to keep the current password. New passwords need 12-128 characters and at least one uppercase letter." : "Use 12-128 characters and at least one uppercase letter. This password is not saved in the admin database."}</span></div>
         <div class="lba-field full"><label>Permissions</label><div class="lba-checks">${permissionFields}</div><span class="lba-muted">Stock or product management requires View stock.</span></div>
         <div class="lba-inline full" style="justify-content:flex-end"><button class="lba-button lba-secondary" type="button" data-action="close-modal">Cancel</button><button class="lba-button lba-primary" type="submit">${manager ? "Save access" : "Create account"}</button></div>
       </form>`);
@@ -781,9 +787,7 @@
     async saveManager(data, values) {
       const email = data.email.trim().toLowerCase();
       const password = data.password;
-      if (typeof password !== "string" || password.length < 8 || password.length > 128) {
-        throw new Error("Use a password between 8 and 128 characters.");
-      }
+      validateManagerPassword(password, true);
       const result = await window.careerFunctions.httpsCallable("createFranchiseManagerAccount")({
         displayName: data.displayName.trim(),
         email,
@@ -795,6 +799,7 @@
     }
 
     async updateManager(managerUid, data, values) {
+      validateManagerPassword(data.password);
       const result = await window.careerFunctions.httpsCallable("updateFranchiseManagerAccount")({
         managerUid,
         displayName: data.displayName.trim(),
