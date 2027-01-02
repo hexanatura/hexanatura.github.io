@@ -203,19 +203,6 @@
             "value": "no-store"
           }
         ]
-      },
-      {
-        "source": "/local-business-admin.html",
-        "headers": [
-          {
-            "key": "X-Robots-Tag",
-            "value": "noindex, nofollow"
-          },
-          {
-            "key": "Cache-Control",
-            "value": "no-store"
-          }
-        ]
       }
     ]
   },
