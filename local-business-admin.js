@@ -380,8 +380,8 @@
             <button class="lba-button lba-danger" data-action="manager-remove" data-id="${escapeHtml(manager.id)}">Remove access</button>
           </div></td></tr>`;
       }).join("");
-      return `<div class="lba-inline" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">User management</h2><span class="lba-muted">Location-scoped accounts and explicit permissions.</span></div><button class="lba-button lba-primary" data-action="new-manager" ${assignableLocations.length ? "" : "disabled"}><i class="fas fa-user-plus"></i> Add manager</button></div>
-        ${assignableLocations.length ? "" : '<div class="lba-alert" style="margin-bottom:14px">Create an active Franchise Store in Settings before adding or reassigning manager accounts. Main Office is admin-only.</div>'}
+      return `<div class="lba-inline" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">User management</h2><span class="lba-muted">Create the manager login here and assign it to one active Franchise Store. The assignment controls the store they can open in the POS.</span></div><button class="lba-button lba-primary" data-action="new-manager" ${assignableLocations.length ? "" : "disabled"}><i class="fas fa-user-plus"></i> Add manager</button></div>
+        ${assignableLocations.length ? "" : '<div class="lba-alert" style="margin-bottom:14px">Create an active Franchise Store in Settings before adding or reassigning manager accounts. Main Office cannot be assigned to managers.</div>'}
         ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Manager</th><th>Location</th><th>Status</th><th>Access</th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No manager accounts are provisioned.")}`;
     }
 
@@ -389,7 +389,7 @@
       const rows = this.locations.map(location => {
         const reporting = location.reporting || {};
         return `<tr><td><strong>${escapeHtml(location.name || "Unnamed location")}</strong></td>
-          <td><span class="lba-badge ${isMainOfficeLocation(location) ? "off" : ""}">${isMainOfficeLocation(location) ? "Main Office - admin-only" : "Franchise Store"}</span></td>
+          <td><span class="lba-badge ${isMainOfficeLocation(location) ? "off" : ""}">${isMainOfficeLocation(location) ? "Main Office - no manager POS access" : "Franchise Store - manager assignable"}</span></td>
           <td>${escapeHtml(location.address || "-")}</td>
           <td><span class="lba-badge ${location.active === false ? "off" : ""}">${location.active === false ? "Inactive" : "Active"}</span></td>
           <td><span class="lba-badge ${reporting.enabled ? "" : "off"}">${reporting.enabled ? "Enabled" : "Disabled"}</span> <span class="lba-muted">${escapeHtml(reporting.dailyReportTime || "08:00")} IST</span></td>
@@ -402,8 +402,8 @@
         <section class="lba-card lba-col-12"><h2>Owner / Admin account</h2>
           <p><strong>${escapeHtml(currentUser?.email || "Signed-in administrator")}</strong></p>
           <p class="lba-muted">This account has full access to every tab and location. It is separate from Main Office, which is an inventory location and never an owner or administrator account.</p></section>
-        <section class="lba-card lba-col-12"><div class="lba-inline" style="justify-content:space-between"><div><h2>Locations</h2><p class="lba-muted">Main Office is admin-only. Franchise managers can be assigned only to active Franchise Stores.</p></div><div class="lba-inline">${hasMainOffice ? "" : '<button class="lba-button lba-secondary" data-action="setup-main-office"><i class="fas fa-building"></i> Set up Main Office</button>'}<button class="lba-button lba-primary" data-action="add-location"><i class="fas fa-plus"></i> Add location</button></div></div>
-          ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Location</th><th>Type</th><th>Address</th><th>Status</th><th>Daily report</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No locations exist yet. Set up Main Office or add a Franchise Store.")}</section>
+        <section class="lba-card lba-col-12"><div class="lba-inline" style="justify-content:space-between"><div><h2>Locations</h2><p class="lba-muted">Choose Franchise Store for every shop that needs a manager login. Then assign that store to the manager under User Management. Main Office is not assignable.</p></div><div class="lba-inline">${hasMainOffice ? "" : '<button class="lba-button lba-secondary" data-action="setup-main-office"><i class="fas fa-building"></i> Set up Main Office</button>'}<button class="lba-button lba-primary" data-action="add-location"><i class="fas fa-plus"></i> Add location</button></div></div>
+          ${rows ? `<div class="lba-table-wrap"><table><thead><tr><th>Location</th><th>Role</th><th>Address</th><th>Status</th><th>Daily report</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : this.empty("No locations exist yet. Set up Main Office or add a Franchise Store.")}</section>
         <section class="lba-card lba-col-12"><h2>Daily reporting</h2>
           <p>Reports summarize the previous business day. The schedule uses India Standard Time and checks locations every five minutes. Each run is saved with a revision history; reports do not send per-sale notifications.</p></section>
         <section class="lba-card lba-col-12"><h2>Data boundaries</h2><p class="lba-muted">Local catalog, sales, transfers and reports are separate from online products and orders. Staff access is limited to the assigned location and permissions.</p></section>
@@ -527,10 +527,10 @@
       const savedType = isMainOfficeLocation(location) ? "mainOffice" :
         location?.locationType || locationType;
       this.openModal(location ? "Edit location" : "Add location", `<form class="lba-form" data-form="location" data-id="${escapeHtml(location?.id || "")}">
-        <div class="lba-field full"><label>Location type<select name="locationType" required>
-          <option value="mainOffice" ${savedType === "mainOffice" ? "selected" : ""}>Main Office (admin-only)</option>
-          <option value="franchiseStore" ${savedType !== "mainOffice" ? "selected" : ""}>Franchise Store (manager access can be assigned)</option>
-        </select></label><span class="lba-muted">This setting does not grant admin access. Only the separate Owner/Admin account can manage all locations. Main Office must be named exactly "Main Office".</span></div>
+        <div class="lba-field full"><label>Location role<select name="locationType" required>
+          <option value="mainOffice" ${savedType === "mainOffice" ? "selected" : ""}>Main Office - no manager POS access</option>
+          <option value="franchiseStore" ${savedType !== "mainOffice" ? "selected" : ""}>Franchise Store - manager login can be assigned</option>
+        </select></label><span class="lba-muted">Select Franchise Store for any shop a manager will use. This only sets the location role; create or assign the manager separately under User Management. The Owner/Admin account is separate. Main Office must be named exactly "Main Office".</span></div>
         <div class="lba-field"><label>Location name<input name="name" maxlength="100" required value="${escapeHtml(location?.name || (savedType === "mainOffice" ? "Main Office" : ""))}"></label></div>
         <div class="lba-field"><label>Phone<input name="phone" maxlength="40" value="${escapeHtml(location?.phone || "")}"></label></div>
         <div class="lba-field full"><label>Address<textarea name="address" maxlength="300">${escapeHtml(location?.address || "")}</textarea></label></div>
@@ -573,9 +573,9 @@
       const permissions = manager?.permissions || DEFAULT_MANAGER_PERMISSIONS;
       const permissionFields = PERMISSIONS.map(([key, label]) => `<label class="lba-check"><input name="${key}" type="checkbox" ${(manager ? permissions[key] === true : key !== "canManageProducts") ? "checked" : ""}> ${escapeHtml(label)}</label>`).join("");
       this.openModal(manager ? "Edit store access" : "Create store access", `<form class="lba-form" data-form="${manager ? "managerEdit" : "manager"}" data-id="${escapeHtml(manager?.id || "")}">
-        <div class="lba-field"><label>Manager name<input name="displayName" maxlength="100" required value="${escapeHtml(manager?.displayName || "")}"></label></div>
-        <div class="lba-field"><label>Login email<input name="email" type="email" maxlength="254" required value="${escapeHtml(manager?.email || "")}"></label></div>
-        <div class="lba-field full"><label>Franchise Store<select name="locationId" required>${this.locationOptions(manager?.locationId || "", false, true)}</select></label><span class="lba-muted">Managers cannot access Main Office.</span></div>
+        <div class="lba-field"><label>Manager display name<input name="displayName" maxlength="100" required value="${escapeHtml(manager?.displayName || "")}"></label></div>
+        <div class="lba-field"><label>Manager sign-in email<input name="email" type="email" maxlength="254" required value="${escapeHtml(manager?.email || "")}"></label></div>
+        <div class="lba-field full"><label>Assigned Franchise Store<select name="locationId" required>${this.locationOptions(manager?.locationId || "", false, true)}</select></label><span class="lba-muted">This exact active store is linked to the manager's login. They sign in with the email and password above; Main Office cannot be assigned.</span></div>
         <div class="lba-field full"><label>${manager ? "New password (optional)" : "Password for this user"}<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" pattern="(?=.*[A-Z]).{12,128}" title="Use 12-128 characters and include at least one uppercase letter." ${manager ? "" : "required"}></label>
           <span class="lba-muted">${manager ? "Leave blank to keep the current password. New passwords need 12-128 characters and at least one uppercase letter." : "Use 12-128 characters and at least one uppercase letter. This password is not saved in the admin database."}</span></div>
         <div class="lba-field full"><label>Permissions</label><div class="lba-checks">${permissionFields}</div><span class="lba-muted">Stock or product management requires View stock.</span></div>
