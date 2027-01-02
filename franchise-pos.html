@@ -525,9 +525,9 @@
       <div class="notice" id="authNotice" hidden></div>
       <p class="muted" id="authChecking" role="status" hidden>Verifying your account...</p>
       <form id="loginForm">
-        <label>Store (optional)<select id="loginLocation" autocomplete="organization"><option value="">Loading stores...</option></select></label>
-        <p class="muted">Choose a store or leave it blank; manager accounts are automatically limited to their assigned store.</p>
-        <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Store (optional for Owner/Admin)<select id="loginLocation" autocomplete="organization"><option value="">Loading stores...</option></select></label>
+        <p class="muted">Managers can leave this blank or choose the same active Franchise Store assigned to their email in Dashboard &gt; Local Business &gt; User Management. Their account always opens only its assigned store. Owner/Admin can choose a location after signing in.</p>
+        <label>Username (email)<input id="loginEmail" type="email" autocomplete="username" required></label>
         <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
         <button id="loginButton" type="submit">Sign in</button>
       </form>
