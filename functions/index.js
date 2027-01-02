@@ -16,11 +16,22 @@ const {
 } = require("./securityReport");
 const {
   completeLocalSale,
+  createLocalStockTransfer,
   initializeLocationProductCatalog,
+  processLocalStockTransfer,
   recordDailyStockSnapshot,
   recordLocalStockMovement
 } = require("./localBusiness");
-const { requireFranchiseLocationAccess } = require("./franchiseAuthorization");
+const {
+  generateReportsAtConfiguredTime,
+  reviseLocalDailyReportForSale
+} = require("./localBusinessReports");
+const {
+  DEFAULT_MANAGER_PERMISSIONS,
+  getFranchiseManagerPermissions,
+  assertManagerPermissionDependencies,
+  requireFranchiseLocationAccess
+} = require("./franchiseAuthorization");
 const {
   assertManagerEmailAvailable,
   removeFranchiseManagerProfile
@@ -257,6 +268,31 @@ function readFranchiseText(value, field, maxLength) {
   return value.trim();
 }
 
+function readManagerPassword(value, required = false) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new HttpsError("invalid-argument", "Enter a manager password.");
+    return null;
+  }
+  if (typeof value !== "string" || value.length < 8 || value.length > 128) {
+    throw new HttpsError("invalid-argument", "Manager passwords must be between 8 and 128 characters.");
+  }
+  return value;
+}
+
+function readManagerPermissions(value) {
+  if (value === undefined) return { ...DEFAULT_MANAGER_PERMISSIONS };
+  const names = Object.keys(DEFAULT_MANAGER_PERMISSIONS);
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).length !== names.length ||
+      names.some(name => typeof value[name] !== "boolean") ||
+      Object.keys(value).some(name => !names.includes(name))) {
+    throw new HttpsError("invalid-argument", "Choose an explicit value for every manager permission.");
+  }
+  return assertManagerPermissionDependencies(
+    Object.fromEntries(names.map(name => [name, value[name]]))
+  );
+}
+
 async function sendManagerPushNotification(title, body, pushType, pushId) {
   const devices = await getFirestore()
     .collection("managerNotificationDevices")
@@ -321,7 +357,8 @@ exports.completeLocalSale = onCall(async (request) => {
     db: getFirestore(),
     uid: request.auth?.uid,
     locationId,
-    isAdmin
+    isAdmin,
+    permission: "canSell"
   });
   return completeLocalSale({
     db: getFirestore(),
@@ -331,6 +368,44 @@ exports.completeLocalSale = onCall(async (request) => {
   });
 });
 
+exports.checkLocalSaleStatus = onCall(async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in before checking a sale.");
+  const locationId = request.data?.locationId;
+  const saleId = request.data?.saleId;
+  if (typeof locationId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(locationId)) {
+    throw new HttpsError("invalid-argument", "Choose a valid location.");
+  }
+  if (typeof saleId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(saleId)) {
+    throw new HttpsError("invalid-argument", "Choose a valid bill.");
+  }
+  const isAdmin = await isCareerAdmin(uid);
+  await requireFranchiseLocationAccess({
+    db: getFirestore(),
+    uid,
+    locationId,
+    isAdmin,
+    permission: "canSell"
+  });
+  const snapshot = await getFirestore().collection("localSales").doc(saleId).get();
+  if (!snapshot.exists) return { exists: false };
+  const saved = snapshot.data();
+  const sale = { ...saved };
+  delete sale.createdAt;
+  delete sale.requestHash;
+  if (sale.locationId !== locationId || (!isAdmin && sale.staffUid !== uid)) {
+    throw new HttpsError("permission-denied", "This bill does not belong to your account and assigned location.");
+  }
+  return {
+    exists: true,
+    sale: {
+      saleId,
+      ...sale,
+      createdAtMillis: saved.createdAt?.toMillis?.() || null
+    }
+  };
+});
+
 exports.recordLocalStockMovement = onCall(async (request) => {
   const locationId = request.data?.locationId;
   const isAdmin = request.auth?.uid ? await isCareerAdmin(request.auth.uid) : false;
@@ -338,9 +413,30 @@ exports.recordLocalStockMovement = onCall(async (request) => {
     db: getFirestore(),
     uid: request.auth?.uid,
     locationId,
-    isAdmin
+    isAdmin,
+    permission: "canManageStock"
   });
   return recordLocalStockMovement({
+    db: getFirestore(),
+    uid: request.auth.uid,
+    email: request.auth.token.email || "",
+    data: request.data || {}
+  });
+});
+
+exports.createLocalStockTransfer = onCall(async request => {
+  await requireCareerAdmin(request);
+  return createLocalStockTransfer({
+    db: getFirestore(),
+    uid: request.auth.uid,
+    email: request.auth.token.email || "",
+    data: request.data || {}
+  });
+});
+
+exports.processLocalStockTransfer = onCall(async request => {
+  await requireCareerAdmin(request);
+  return processLocalStockTransfer({
     db: getFirestore(),
     uid: request.auth.uid,
     email: request.auth.token.email || "",
@@ -357,7 +453,8 @@ exports.initializeFranchiseCatalog = onCall({ invoker: "public" }, async request
     db: getFirestore(),
     uid,
     locationId,
-    isAdmin
+    isAdmin,
+    permission: "canSell"
   });
   return initializeLocationProductCatalog({ db: getFirestore(), locationId, uid });
 });
@@ -395,6 +492,38 @@ exports.captureFranchiseStockClosing = require("firebase-functions/v2").schedule
   region: "asia-south1",
   timeZone: "Asia/Kolkata"
 }, event => captureDailyFranchiseStock("closing", event));
+
+exports.generateLocalBusinessDailyReports = require("firebase-functions/v2").scheduler.onSchedule({
+  schedule: "*/5 * * * *",
+  region: "asia-south1",
+  timeZone: "Asia/Kolkata"
+}, async event => {
+  const scheduledAt = event?.scheduleTime ? new Date(event.scheduleTime) : new Date();
+  const result = await generateReportsAtConfiguredTime({
+    db: getFirestore(),
+    scheduledAt
+  });
+  if (result.created.length) {
+    console.info(`Generated ${result.created.length} local business reports for ${result.date} at ${result.time} IST.`);
+  }
+});
+
+exports.reviseLocalBusinessReportAfterSale = onDocumentCreated({
+  document: "localSales/{saleId}",
+  region: "asia-south1",
+  retry: true
+}, async event => {
+  const sale = event.data?.data();
+  if (!sale) return;
+  const result = await reviseLocalDailyReportForSale({
+    db: getFirestore(),
+    saleId: event.params.saleId,
+    sale
+  });
+  if (result.revised) {
+    console.info(`Revised local daily report ${result.revision} after delayed sale ${event.params.saleId} synchronized.`);
+  }
+});
 
 exports.onManagerWebsiteOrderCreated = onDocumentCreated(
   { document: "orders/{id}", region: "asia-south1", retry: true },
@@ -2491,6 +2620,18 @@ exports.generateDailySecurityReport = require("firebase-functions/v2").scheduler
   });
 });
 
+exports.getFranchiseStoreOptions = onCall(async () => {
+  const snapshot = await getFirestore().collection("localLocations").get();
+  const locations = snapshot.docs
+    .filter(doc => doc.data().active !== false)
+    .map(doc => ({
+      id: doc.id,
+      name: readFranchiseText(doc.data().name, "franchise location name", 100)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { locations };
+});
+
 exports.getFranchiseManagerAccess = onCall(async (request) => {
   if (!request.auth?.uid) {
     throw new HttpsError("unauthenticated", "Sign in to continue.");
@@ -2506,11 +2647,16 @@ exports.getFranchiseManagerAccess = onCall(async (request) => {
   if (managerSnapshot.exists) {
     const manager = managerSnapshot.data();
     if (manager.status === "active") {
+      if (request.data?.locationId &&
+          request.data.locationId !== manager.locationId) {
+        throw new HttpsError("permission-denied", "The selected store does not match this account's assigned store.");
+      }
       return {
         role: "franchiseManager",
         status: "active",
         locationId: manager.locationId,
-        locationName: manager.locationName || ""
+        locationName: manager.locationName || "",
+        permissions: getFranchiseManagerPermissions(manager)
       };
     }
     return { role: "franchiseManager", status: "disabled" };
@@ -2529,6 +2675,8 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
   if (!/^[A-Za-z0-9_-]+$/.test(locationId)) {
     throw new HttpsError("invalid-argument", "Choose a valid franchise location.");
   }
+  const password = readManagerPassword(request.data?.password);
+  const permissions = readManagerPermissions(request.data?.permissions);
 
   const db = getFirestore();
   const locationRef = db.collection("localLocations").doc(locationId);
@@ -2538,14 +2686,18 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
   }
   const locationName = readFranchiseText(locationSnapshot.data().name, "franchise location name", 100);
   let userRecord;
+  let createdAuthUser = false;
+  let existingAuthUser = false;
   await assertManagerEmailAvailable(db, email);
   try {
     userRecord = await getAuth().createUser({
       email,
       displayName,
       emailVerified: false,
-      disabled: false
+      disabled: false,
+      ...(password ? { password } : {})
     });
+    createdAuthUser = true;
   } catch (error) {
     if (error.code !== "auth/email-already-exists") {
       console.error("Could not create the franchise manager authentication account.", error);
@@ -2563,11 +2715,23 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
     if (await isCareerAdmin(userRecord.uid)) {
       throw new HttpsError("failed-precondition", "An administrator account cannot be assigned as a franchise manager.");
     }
+    existingAuthUser = true;
   }
 
   const managerRef = db.collection("franchiseManagers").doc(userRecord.uid);
   if ((await managerRef.get()).exists) {
     throw new HttpsError("already-exists", "This account is already assigned as a franchise manager.");
+  }
+  if (existingAuthUser) {
+    try {
+      userRecord = await getAuth().updateUser(userRecord.uid, {
+        displayName,
+        ...(password ? { password } : {})
+      });
+    } catch (updateError) {
+      console.error("Could not update the existing authentication account during manager provisioning.", updateError);
+      throw new HttpsError("internal", "Could not update the existing account.");
+    }
   }
   try {
     await managerRef.create({
@@ -2578,16 +2742,84 @@ exports.createFranchiseManagerAccount = onCall(async (request) => {
       locationId,
       locationName,
       status: "active",
+      permissions,
       createdBy: request.auth.uid,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp()
     });
   } catch (error) {
     console.error("Could not create the franchise manager access profile.", error);
+    if (createdAuthUser) {
+      try {
+        await getAuth().deleteUser(userRecord.uid);
+      } catch (cleanupError) {
+        console.error("Could not remove the incomplete manager authentication account.", cleanupError);
+      }
+    }
     throw new HttpsError("internal", "Could not finish setting up the manager account.");
   }
 
   return { uid: userRecord.uid, email: userRecord.email || email, displayName, locationId, locationName };
+});
+
+exports.updateFranchiseManagerAccount = onCall(async request => {
+  await requireCareerAdmin(request);
+  const managerUid = readFranchiseText(request.data?.managerUid, "manager account", 128);
+  if (!/^[A-Za-z0-9_-]+$/.test(managerUid) || await isCareerAdmin(managerUid)) {
+    throw new HttpsError("failed-precondition", "Administrator accounts cannot be changed from the franchise manager list.");
+  }
+  const displayName = readFranchiseText(request.data?.displayName, "manager name", 100);
+  const email = readFranchiseText(request.data?.email, "manager email", 254).toLowerCase();
+  if (!isValidEmail(email)) {
+    throw new HttpsError("invalid-argument", "Enter a valid manager email address.");
+  }
+  const locationId = readFranchiseText(request.data?.locationId, "franchise location", 128);
+  if (!/^[A-Za-z0-9_-]+$/.test(locationId)) {
+    throw new HttpsError("invalid-argument", "Choose a valid franchise location.");
+  }
+  const password = readManagerPassword(request.data?.password);
+  const permissions = readManagerPermissions(request.data?.permissions);
+  const db = getFirestore();
+  const managerRef = db.collection("franchiseManagers").doc(managerUid);
+  const managerSnapshot = await managerRef.get();
+  if (!managerSnapshot.exists) {
+    throw new HttpsError("not-found", "This franchise manager account was not found.");
+  }
+  const locationSnapshot = await db.collection("localLocations").doc(locationId).get();
+  if (!locationSnapshot.exists || locationSnapshot.data().active === false) {
+    throw new HttpsError("failed-precondition", "Choose an active franchise location.");
+  }
+  const locationName = readFranchiseText(locationSnapshot.data().name, "franchise location name", 100);
+  await assertManagerEmailAvailable(db, email, managerUid);
+  try {
+    await getAuth().updateUser(managerUid, {
+      email,
+      displayName,
+      ...(password ? { password } : {})
+    });
+  } catch (error) {
+    if (error.code === "auth/email-already-exists") {
+      throw new HttpsError("already-exists", "That email address is already in use.");
+    }
+    console.error("Could not update the franchise manager authentication account.", error);
+    throw new HttpsError("internal", "Could not update the manager account.");
+  }
+  try {
+    await managerRef.update({
+      email,
+      emailLowercase: email,
+      displayName,
+      locationId,
+      locationName,
+      permissions,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: request.auth.uid
+    });
+  } catch (error) {
+    console.error("The authentication account was updated, but its franchise access profile could not be updated.", error);
+    throw new HttpsError("internal", "The login was updated, but store access was not saved. Contact the administrator before using this account.");
+  }
+  return { uid: managerUid, email, displayName, locationId, locationName, passwordUpdated: Boolean(password) };
 });
 
 exports.removeFranchiseManagerAccount = onCall(async (request) => {
@@ -2627,6 +2859,37 @@ exports.setFranchiseManagerStatus = onCall(async (request) => {
     updatedBy: request.auth.uid
   });
   return { status };
+});
+
+exports.setFranchiseManagerPermissions = onCall(async request => {
+  await requireCareerAdmin(request);
+  const managerUid = request.data?.managerUid;
+  const permissions = request.data?.permissions;
+  const permissionNames = Object.keys(DEFAULT_MANAGER_PERMISSIONS);
+  if (typeof managerUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(managerUid)) {
+    throw new HttpsError("invalid-argument", "Choose a valid manager account.");
+  }
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions) ||
+      Object.keys(permissions).length !== permissionNames.length ||
+      permissionNames.some(name => typeof permissions[name] !== "boolean") ||
+      Object.keys(permissions).some(name => !permissionNames.includes(name))) {
+    throw new HttpsError("invalid-argument", "Choose an explicit value for every manager permission.");
+  }
+  assertManagerPermissionDependencies(permissions);
+  if (await isCareerAdmin(managerUid)) {
+    throw new HttpsError("failed-precondition", "Administrator permissions cannot be changed here.");
+  }
+  const managerRef = getFirestore().collection("franchiseManagers").doc(managerUid);
+  const snapshot = await managerRef.get();
+  if (!snapshot.exists) {
+    throw new HttpsError("not-found", "This franchise manager account was not found.");
+  }
+  await managerRef.update({
+    permissions,
+    updatedAt: FieldValue.serverTimestamp(),
+    updatedBy: request.auth.uid
+  });
+  return { permissions };
 });
 
 exports.getCareerApplicationsCount = onCall(

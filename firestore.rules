@@ -28,6 +28,28 @@ service cloud.firestore {
         get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
     }
 
+    function hasFranchisePermission(permission) {
+      return isActiveFranchiseManager() &&
+        (
+          (!('permissions' in get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data) &&
+            permission != 'canManageProducts') ||
+          (
+            'permissions' in get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data &&
+            get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.permissions is map &&
+            get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get(permission, false) == true &&
+            (
+              permission != 'canManageStock' &&
+              permission != 'canManageProducts' ||
+              get(/databases/$(database)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get('canViewStock', false) == true
+            )
+          )
+        );
+    }
+
+    function managesLocationWithPermission(locationId, permission) {
+      return managesLocation(locationId) && hasFranchisePermission(permission);
+    }
+
     // Promo Codes
     match /promoCodes/{promoId} {
       allow read: if true;
@@ -169,13 +191,15 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /stock/{productId} {
-        allow read: if isAdmin() || managesLocation(locationId);
+        allow read: if isAdmin() || managesLocationWithPermission(locationId, 'canViewStock');
         allow write: if false;
       }
 
       match /products/{productId} {
-        allow read: if isAdmin() || managesLocation(locationId);
-        allow create: if isAdmin() || (managesLocation(locationId) &&
+        allow read: if isAdmin() ||
+          managesLocationWithPermission(locationId, 'canSell') ||
+          managesLocationWithPermission(locationId, 'canViewStock');
+        allow create: if isAdmin() || (managesLocationWithPermission(locationId, 'canManageProducts') &&
           request.resource.data.keys().hasAll([
             'name', 'packSize', 'pricePaise', 'photoPath', 'photoUrl',
             'active', 'createdBy', 'createdAt', 'updatedAt'
@@ -201,7 +225,7 @@ service cloud.firestore {
           request.resource.data.createdBy == request.auth.uid &&
           request.resource.data.createdAt == request.time &&
           request.resource.data.updatedAt == request.time);
-        allow update: if isAdmin() || (managesLocation(locationId) &&
+        allow update: if isAdmin() || (managesLocationWithPermission(locationId, 'canManageProducts') &&
           resource.data.createdBy == request.auth.uid &&
           resource.data.active == false &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -214,7 +238,9 @@ service cloud.firestore {
             locationId + '%2F' + productId + '%2Fphoto[.](jpg|png|webp)[?]alt=media&token=[^&]+'
           ) &&
           request.resource.data.updatedAt == request.time) ||
-          (managesLocation(locationId) &&
+          (managesLocationWithPermission(locationId, 'canManageProducts') &&
+            (!exists(/databases/(default)/documents/localLocations/$(locationId)/stock/$(productId)) ||
+              get(/databases/(default)/documents/localLocations/$(locationId)/stock/$(productId)).data.balance == 0) &&
             resource.data.active == true &&
             request.resource.data.active == false &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -223,25 +249,49 @@ service cloud.firestore {
             request.resource.data.removedBy == request.auth.uid &&
             request.resource.data.removedAt == request.time &&
             request.resource.data.updatedAt == request.time);
-        allow delete: if isAdmin() || (managesLocation(locationId) &&
+        allow delete: if isAdmin() || (managesLocationWithPermission(locationId, 'canManageProducts') &&
           resource.data.active == false &&
           resource.data.photoUrl == '');
       }
 
       match /dailyStock/{date} {
-        allow read: if isAdmin() || managesLocation(locationId);
+        allow read: if isAdmin() || managesLocationWithPermission(locationId, 'canViewReports');
         allow write: if false;
       }
     }
 
     match /localSales/{saleId} {
-      allow read: if isAdmin() || managesLocation(resource.data.locationId);
+      allow read: if isAdmin() ||
+        managesLocationWithPermission(resource.data.locationId, 'canViewSales') ||
+        managesLocationWithPermission(resource.data.locationId, 'canViewReports');
       allow write: if false;
     }
 
     match /localStockMovements/{movementId} {
-      allow read: if isAdmin() || managesLocation(resource.data.locationId);
+      allow read: if isAdmin() ||
+        managesLocationWithPermission(resource.data.locationId, 'canViewStock') ||
+        managesLocationWithPermission(resource.data.locationId, 'canViewReports');
       allow write: if false;
+    }
+
+    match /localStockTransfers/{transferId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /localDailyReports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+
+      match /revisions/{revisionId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+
+      match /revisionEvents/{eventId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
     }
 
     match /managerNotificationDevices/{deviceId} {

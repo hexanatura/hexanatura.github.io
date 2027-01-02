@@ -13,10 +13,12 @@ firebase.initializeApp({
     measurementId: "G-MQGKK9709H"
 });
 
-const MANAGER_CACHE = "natura-manager-shell-v1";
+const MANAGER_CACHE = "natura-manager-shell-v4";
 const MANAGER_SHELL = [
-    "/dashboard.html",
     "/dashboard.webmanifest",
+    "/franchise-pos.html",
+    "/franchise-pos.webmanifest",
+    "/franchise-pos.js",
     "/natura-manager-icon.svg",
     "/natura-manager-192.png",
     "/natura-manager-512.png",
@@ -44,7 +46,8 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
     if (event.request.method !== "GET") return;
     const url = new URL(event.request.url);
-    if (url.origin !== self.location.origin || url.pathname !== "/dashboard.html") return;
+    if (url.origin !== self.location.origin ||
+        !["/franchise-pos.html", "/franchise-pos.js", "/franchise-pos.webmanifest"].includes(url.pathname)) return;
 
     event.respondWith(
         fetch(event.request)
@@ -55,7 +58,10 @@ self.addEventListener("fetch", event => {
                 }
                 return response;
             })
-            .catch(async () => (await caches.match("/dashboard.html")) || Response.error())
+            .catch(async () => (await caches.match(event.request)) ||
+                (await caches.match(url.pathname === "/franchise-pos.html" ? "/franchise-pos.html" :
+                    url.pathname === "/franchise-pos.js" ? "/franchise-pos.js" :
+                        "/franchise-pos.webmanifest")) || Response.error())
     );
 });
 

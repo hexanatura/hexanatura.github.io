@@ -4,12 +4,13 @@ function normalizeEmail(value) {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
-async function assertManagerEmailAvailable(db, email) {
+async function assertManagerEmailAvailable(db, email, excludedUid = "") {
   const normalizedEmail = normalizeEmail(email);
   const snapshot = await db.collection("franchiseManagers")
     .select("email", "emailLowercase")
     .get();
   const duplicate = snapshot.docs.some(doc => {
+    if (doc.id === excludedUid) return false;
     const data = doc.data();
     return normalizeEmail(data.emailLowercase || data.email) === normalizedEmail;
   });

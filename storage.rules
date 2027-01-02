@@ -18,6 +18,27 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.locationId == locationId;
     }
 
+    function canManageFranchiseProducts() {
+      return isActiveFranchiseManager() &&
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions is map &&
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get('canManageProducts', false) == true &&
+        firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get('canViewStock', false) == true;
+    }
+
+    function canReadFranchiseProducts() {
+      return isActiveFranchiseManager() &&
+        (
+          !('permissions' in firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data) ||
+          (
+            firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions is map &&
+            (
+              firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get('canSell', false) == true ||
+              firestore.get(/databases/(default)/documents/franchiseManagers/$(request.auth.uid)).data.permissions.get('canViewStock', false) == true
+            )
+          )
+        );
+    }
+
     match /local-products/{productId}/{fileName} {
       allow read: if isAdmin() || isActiveFranchiseManager();
       allow create, update: if isAdmin() &&
@@ -29,6 +50,7 @@ service firebase.storage {
     match /franchise-products/{locationId}/{productId}/{fileName} {
       function ownsIncompleteProduct() {
         return managesLocation(locationId) &&
+          canManageFranchiseProducts() &&
           firestore.exists(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)) &&
           firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.createdBy == request.auth.uid &&
           firestore.get(/databases/(default)/documents/localLocations/$(locationId)/products/$(productId)).data.active == false &&
@@ -37,7 +59,7 @@ service firebase.storage {
             'franchise-products/' + locationId + '/' + productId + '/' + fileName;
       }
 
-      allow read: if isAdmin() || managesLocation(locationId);
+      allow read: if isAdmin() || (managesLocation(locationId) && canReadFranchiseProducts());
       allow create, update: if isAdmin() ||
         (ownsIncompleteProduct() &&
           fileName.matches('photo[.](jpg|png|webp)') &&
